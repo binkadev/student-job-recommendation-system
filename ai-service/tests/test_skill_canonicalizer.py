@@ -64,9 +64,9 @@ def test_default_catalog_has_expected_version_and_counts() -> None:
     catalog = load_default_catalog()
 
     assert catalog.catalog_version == "skills-v1"
-    assert catalog.canonical_count == 1822
-    assert catalog.lookup_key_count == 1861
-    assert catalog.non_canonical_alias_count == 39
+    assert catalog.canonical_count == 1785
+    assert catalog.lookup_key_count == 1858
+    assert catalog.non_canonical_alias_count == 73
 
 
 def test_all_backend_seeded_skills_map_exactly_to_themselves() -> None:

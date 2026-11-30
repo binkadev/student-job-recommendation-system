@@ -66,3 +66,106 @@ def test_normalizes_bullets_and_rejects_non_string() -> None:
     assert "Java" in denoise_english_text("• Java ▪ Spring Boot — Docker")
     with pytest.raises(TypeError, match="must be a string"):
         denoise_english_text(123)  # type: ignore[arg-type]
+
+
+def test_splits_glued_periods_dashes_hashtags_and_digit_letter_boundaries() -> None:
+    raw = (
+        "1.ability 1.experience aws.experience java.experience sql.knowledge "
+        "10springboot skills.- academic-------------------------------------------------- "
+        "certification#li-eb1#li-remote operations.#cjcyber#lonewolf#lw#cjcyber "
+        "board200872.16 GPA 3.85"
+    )
+    denoised = denoise_english_text(raw)
+
+    assert "1 . ability" in denoised
+    assert "1 . experience" in denoised
+    assert "aws . experience" in denoised
+    assert "java . experience" in denoised
+    assert "sql . knowledge" in denoised
+    assert "10 springboot" in denoised
+    assert "skills ." in denoised
+    assert "academic" in denoised
+    assert "---" not in denoised
+    assert "#li-eb1" not in denoised
+    assert "#cjcyber" not in denoised
+    assert "board" in denoised
+    assert "200872" not in denoised
+    # Decimals remain intact
+    assert "3.85" in denoised
+
+
+def test_preserves_plural_acronyms_and_catalog_brands() -> None:
+    raw = (
+        "Worked with REST APIs, SDKs, LLMs, URLs, KPIs, VMware, PowerShell, "
+        "NumPy, OpenAI, LangChain, HuggingFace, iPhones, k8s, s3, ec2, html5, "
+        "http/2, draw.io, F#, and 1password."
+    )
+    denoised = denoise_english_text(raw)
+
+    for token in (
+        "APIs",
+        "SDKs",
+        "LLMs",
+        "URLs",
+        "KPIs",
+        "VMware",
+        "PowerShell",
+        "NumPy",
+        "OpenAI",
+        "LangChain",
+        "HuggingFace",
+        "iPhones",
+        "k8s",
+        "s3",
+        "ec2",
+        "html5",
+        "http/2",
+        "draw.io",
+        "F#",
+        "1password",
+    ):
+        assert token in denoised
+
+
+def test_strips_glued_phones_dobs_passports_pins_and_req_ids() -> None:
+    raw = (
+        "9099039845address 7488305425contact 02111987male PIN-110008 "
+        "Passport P0341970 K0030014 Req CREQ140771 CSCO11376898 ADV0004ZJ "
+        "Java developer"
+    )
+    denoised = denoise_english_text(raw)
+
+    for leaked in (
+        "9099039845",
+        "7488305425",
+        "02111987",
+        "110008",
+        "P0341970",
+        "K0030014",
+        "CREQ140771",
+        "CSCO11376898",
+        "ADV0004ZJ",
+    ):
+        assert leaked not in denoised
+    assert "address" in denoised
+    assert "contact" in denoised
+    assert "Java developer" in denoised
+
+
+def test_repairs_mojibake_faux_bold_and_conservative_ligatures() -> None:
+    raw = (
+        "EEXXPPEERRIIEENNCCEE trackingÂ ï¼ Microsoft O fice, Sta f, Insta led, "
+        "and opened a file in production."
+    )
+    denoised = denoise_english_text(raw)
+
+    assert "EXPERIENCE" in denoised
+    assert "EEXXPPEERRIIEENNCCEE" not in denoised
+    assert "tracking" in denoised
+    assert "Â" not in denoised
+    assert "ï¼" not in denoised
+    assert "Microsoft Office" in denoised
+    assert "Staff" in denoised
+    assert "Installed" in denoised
+    # Conservative ligature rule must never corrupt ordinary English "a file"
+    assert "a file" in denoised

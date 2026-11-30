@@ -186,7 +186,7 @@ SELECT s.id, values_row.file_name, values_row.file_name, values_row.file_name,
        'e2e/' || values_row.file_name, 'e2e/' || values_row.file_name,
        'application/pdf', 128, values_row.cv_text, values_row.cv_text,
        values_row.skills::jsonb, TRUE, 'READY', values_row.language_code,
-       values_row.language_confidence, 'english-spacy-v1-skills-v1', CURRENT_TIMESTAMP
+       values_row.language_confidence, 'english-spacy-v2-skills-v1', CURRENT_TIMESTAMP
 FROM (
     VALUES
         ('candidate-ranking-e2e-student-one@example.test', 'candidate-one.pdf',
@@ -319,7 +319,7 @@ GROUP BY r.id, r.status, r.algorithm, r.algorithm_version;
     $runLimits = Invoke-DatabaseScalar "SELECT COALESCE(requested_limit::text, 'NULL') || '|' || requested_primary_limit || '|' || requested_fallback_limit FROM candidate_ranking_runs WHERE id = $runId;"
     Assert-Condition ($runLimits -eq 'NULL|2|1') 'Persisted V3 run must retain null legacy and independent tier limits.'
     $fallbackDb = Invoke-DatabaseScalar "SELECT ranking_tier || '|' || score || '|' || skill_score || '|' || COALESCE(overall_score::text, 'NULL') || '|' || COALESCE(text_score::text, 'NULL') || '|' || rank_position || '|' || tier_rank_position || '|' || COALESCE(cv_processing_version, 'NULL') || '|' || (cv_analyzed_at_snapshot IS NOT NULL) FROM candidate_ranking_results WHERE run_id = $runId AND ranking_tier = 'FALLBACK';"
-    Assert-Condition ($fallbackDb -match '^FALLBACK\|1\.00000\|1\.00000\|NULL\|NULL\|3\|1\|english-spacy-v1-skills-v1\|true$') 'Persisted FALLBACK row must retain V3 nullable score semantics and CV audit fields.'
+    Assert-Condition ($fallbackDb -match '^FALLBACK\|1\.00000\|1\.00000\|NULL\|NULL\|3\|1\|english-spacy-v2-skills-v1\|true$') 'Persisted FALLBACK row must retain V3 nullable score semantics and CV audit fields.'
 
     $aiV3LogMatches = @((& docker compose @ComposeArgs logs ai-service 2>&1 | Select-String -SimpleMatch 'POST /internal/candidate-rankings HTTP/1.1" 200'))
     $aiV2LogMatches = @((& docker compose @ComposeArgs logs ai-service 2>&1 | Select-String -SimpleMatch 'POST /internal/v2/candidate-rankings HTTP/1.1"'))

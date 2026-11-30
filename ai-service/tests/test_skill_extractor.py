@@ -166,3 +166,47 @@ def test_limit_must_be_a_positive_integer(limit: object) -> None:
 
     with pytest.raises(ValueError, match="positive integer"):
         extractor.extract("Java", limit=limit)  # type: ignore[arg-type]
+
+
+def test_strips_urls_and_emails_before_skill_matching(
+    extractor: SkillExtractor,
+) -> None:
+    text = (
+        "Portfolio: https://github.com/alice-dev www.docker-demo.io "
+        "Contact: alice.spring@example.com — Built Python services."
+    )
+    assert extractor.extract(text) == ("python",)
+
+
+def test_stopword_and_ambiguous_short_aliases_require_conventional_casing(
+    extractor: SkillExtractor,
+) -> None:
+    prose = "I am a developer who can make his code less slow than it was and saw an ad."
+    assert extractor.extract(prose) == ()
+
+    explicit = "Experience with CAN, HIS, WAS, AD, BI, QA, and Make."
+    assert set(extractor.extract(explicit)) == {"ad", "bi", "can", "his", "make", "qa", "was"}
+
+
+def test_option_3b_catalog_cleanup_removes_noise_and_folds_plural_aliases(
+    extractor: SkillExtractor,
+) -> None:
+    catalog = extractor.catalog
+    for removed in ("email", "foundation", "https"):
+        assert removed not in catalog.canonical_skills
+        assert removed not in catalog.alias_to_canonical
+
+    assert catalog.canonicalize_one("REST APIs") == "rest api"
+    assert catalog.canonicalize_one("RESTful APIs") == "rest api"
+    assert catalog.canonicalize_one("Microservice") == "microservices"
+    assert catalog.canonicalize_one("GitHub Action") == "github actions"
+    assert catalog.canonicalize_one("Databases") == "database"
+    assert catalog.canonicalize_one("Containers") == "container"
+    assert catalog.canonicalize_one("Siemen") == "siemens"
+    assert catalog.canonicalize_one("Solidwork") == "solidworks"
+    assert catalog.canonicalize_one("Strut") == "struts"
+    # Distinct technologies stay separate
+    assert catalog.canonicalize_one("Canva") == "canva"
+    assert catalog.canonicalize_one("Canvas") == "canvas"
+    assert catalog.canonicalize_one("SAS") == "sas"
+    assert catalog.canonicalize_one("Sass") == "sass"

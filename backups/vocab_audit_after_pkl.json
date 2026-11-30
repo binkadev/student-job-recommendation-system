@@ -1,0 +1,209 @@
+﻿{
+  "totalDocs": 19345,
+  "vocabSize": 7577,
+  "noisyTermCount": 10,
+  "noisyTermPercent": 0.13,
+  "bucketCounts": {
+    "clean_unprotected": 6057,
+    "cv_boilerplate": 1,
+    "protected_phrase": 178,
+    "protected_skill": 1332,
+    "truncated_lemma_suspect": 9
+  },
+  "bucketExamples": {
+    "clean_unprotected": [
+      "abdul",
+      "abide",
+      "ability",
+      "able",
+      "abnormal",
+      "abnormality",
+      "abreast",
+      "abroad",
+      "abs",
+      "absence",
+      "absent",
+      "absolute",
+      "absorb",
+      "abstract",
+      "abstraction"
+    ],
+    "cv_boilerplate": [
+      "hobbies"
+    ],
+    "protected_phrase": [
+      ".net_developer",
+      "account_executive",
+      "ai/ml_engineer",
+      "ai_engineer",
+      "analytics_engineer",
+      "android_developer",
+      "android_engineer",
+      "android_software_engineer",
+      "ansible_development_engineer",
+      "application_developer",
+      "application_engineer",
+      "artificial_intelligence_researcher",
+      "automation_engineer",
+      "automation_test",
+      "automation_tester"
+    ],
+    "protected_skill": [
+      ".net",
+      ".net_core",
+      ".net_framework",
+      ".net_mvc",
+      "1password",
+      "3d_game",
+      "3d_modeling",
+      "3ds_max",
+      "a/b_testing",
+      "abap",
+      "abb",
+      "account_management",
+      "accounting",
+      "acf",
+      "acronis"
+    ],
+    "truncated_lemma_suspect": [
+      "activitie",
+      "camaraderie",
+      "dependencie",
+      "methodologie",
+      "opportunitie",
+      "responsibilitie",
+      "techie",
+      "technologie",
+      "underlie"
+    ]
+  },
+  "dfHistogram": {
+    "df=1": 84,
+    "df=2": 86,
+    "df=3": 60,
+    "df=4": 59,
+    "df=5..9": 186,
+    "df=10..49": 3591,
+    "df>=50": 3511
+  },
+  "projectedVocabByMinDf": {
+    "2": {
+      "total": 7577,
+      "protected": 1510,
+      "cleanUnprotected": 6057,
+      "noisyUnprotected": 10
+    },
+    "3": {
+      "total": 7577,
+      "protected": 1510,
+      "cleanUnprotected": 6057,
+      "noisyUnprotected": 10
+    },
+    "5": {
+      "total": 7577,
+      "protected": 1510,
+      "cleanUnprotected": 6057,
+      "noisyUnprotected": 10
+    },
+    "8": {
+      "total": 7577,
+      "protected": 1510,
+      "cleanUnprotected": 6057,
+      "noisyUnprotected": 10
+    },
+    "10": {
+      "total": 7577,
+      "protected": 1510,
+      "cleanUnprotected": 6057,
+      "noisyUnprotected": 10
+    },
+    "15": {
+      "total": 6541,
+      "protected": 1510,
+      "cleanUnprotected": 5022,
+      "noisyUnprotected": 9
+    }
+  },
+  "topHighIdfNoise": [
+    {
+      "term": "activitie",
+      "df": 10,
+      "idf": 8.4723,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "dependencie",
+      "df": 15,
+      "idf": 8.0977,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "camaraderie",
+      "df": 18,
+      "idf": 7.9258,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "techie",
+      "df": 19,
+      "idf": 7.8745,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "technologie",
+      "df": 19,
+      "idf": 7.8745,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "opportunitie",
+      "df": 26,
+      "idf": 7.5744,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "methodologie",
+      "df": 52,
+      "idf": 6.8999,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "responsibilitie",
+      "df": 52,
+      "idf": 6.8999,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "hobbies",
+      "df": 55,
+      "idf": 6.8449,
+      "buckets": [
+        "cv_boilerplate"
+      ]
+    },
+    {
+      "term": "underlie",
+      "df": 90,
+      "idf": 6.3594,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    }
+  ]
+}

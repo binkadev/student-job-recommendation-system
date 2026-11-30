@@ -69,7 +69,7 @@ class AiV3WireDtoTest {
     @Test
     void snapshotJobInputsAndPreprocessDtosUseExactJsonShapeAndStrictUnknownRejection() throws Exception {
         JsonNode recSnapshot = OBJECT_MAPPER.valueToTree(new AiRecommendationV3Request.JobInput(
-                2L, null, List.of("java"), "java backend", "en", new BigDecimal("0.97"), "english-spacy-v1-skills-v1"
+                2L, null, List.of("java"), "java backend", "en", new BigDecimal("0.97"), "english-spacy-v2-skills-v1"
         ));
         assertThat(recSnapshot.fieldNames()).toIterable().containsExactly(
                 "id", "skills", "processedText", "languageCode", "languageConfidence", "processingVersion"
@@ -82,7 +82,7 @@ class AiV3WireDtoTest {
         assertThat(prepReq.path("jobs").get(0).fieldNames()).toIterable().containsExactly("id", "text");
 
         AiJobPreprocessResponse prepResp = strictRead("""
-                {"results":[{"id":10,"processedText":"backend api","languageCode":"en","languageConfidence":0.95,"processingVersion":"english-spacy-v1-skills-v1"}]}
+                {"results":[{"id":10,"processedText":"backend api","languageCode":"en","languageConfidence":0.95,"processingVersion":"english-spacy-v2-skills-v1"}]}
                 """, AiJobPreprocessResponse.class);
         assertThat(prepResp.results()).hasSize(1);
         assertThat(prepResp.results().getFirst().languageCode()).isEqualTo("en");
@@ -100,7 +100,7 @@ class AiV3WireDtoTest {
     private AiRecommendationV3Request studentRequest() {
         return new AiRecommendationV3Request(
                 UUID.randomUUID(),
-                new AiRecommendationV3Request.CvInput(1L, "java spring", List.of("java"), "en", new BigDecimal("0.98"), "english-spacy-v1-skills-v1"),
+                new AiRecommendationV3Request.CvInput(1L, "java spring", List.of("java"), "en", new BigDecimal("0.98"), "english-spacy-v2-skills-v1"),
                 List.of(new AiRecommendationV3Request.JobInput(2L, "Java job", List.of("java"))),
                 new BigDecimal("0.1"), 20
         );
@@ -110,7 +110,7 @@ class AiV3WireDtoTest {
         return new AiCandidateRankingV3Request(
                 UUID.randomUUID(),
                 new AiCandidateRankingV3Request.JobInput(1L, "Java job", List.of("java")),
-                List.of(new AiCandidateRankingV3Request.CandidateInput(2L, 3L, "java spring", List.of("java"), "en", new BigDecimal("0.98"), "english-spacy-v1-skills-v1")),
+                List.of(new AiCandidateRankingV3Request.CandidateInput(2L, 3L, "java spring", List.of("java"), "en", new BigDecimal("0.98"), "english-spacy-v2-skills-v1")),
                 new BigDecimal("0.1"), 20, 20
         );
     }

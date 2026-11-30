@@ -56,7 +56,7 @@ class RecommendationCorpusQueryCountIT extends AbstractPostgresIntegrationTest {
         cvFile.setAnalysisStatus(CvAnalysisStatus.READY);
         cvFile.setLanguageCode("en");
         cvFile.setLanguageConfidence(new BigDecimal("0.9900"));
-        cvFile.setProcessingVersion("english-spacy-v1-skills-v1");
+        cvFile.setProcessingVersion("english-spacy-v2-skills-v1");
         cvFileRepository.saveAndFlush(cvFile);
         Company company = createCompany(
                 "query-count-company@example.test",

@@ -205,7 +205,7 @@ class RestAiServiceClientV3Test {
             apiKey.set(exchange.getRequestHeaders().getFirst("X-Internal-Api-Key"));
             body.set(exchange.getRequestBody().readAllBytes());
             respond(exchange, 200, """
-                    {"results":[{"id":55,"processedText":"java spring_boot","languageCode":"en","languageConfidence":0.95,"processingVersion":"english-spacy-v1-skills-v1"}]}
+                    {"results":[{"id":55,"processedText":"java spring_boot","languageCode":"en","languageConfidence":0.95,"processingVersion":"english-spacy-v2-skills-v1"}]}
                     """);
         });
 
@@ -238,7 +238,7 @@ class RestAiServiceClientV3Test {
 
     private AiRecommendationV3Request studentRequest() {
         return new AiRecommendationV3Request(UUID.randomUUID(),
-                new AiRecommendationV3Request.CvInput(1L, "private processed CV", List.of("java"), "en", new BigDecimal("0.99"), "english-spacy-v1-skills-v1"),
+                new AiRecommendationV3Request.CvInput(1L, "private processed CV", List.of("java"), "en", new BigDecimal("0.99"), "english-spacy-v2-skills-v1"),
                 List.of(new AiRecommendationV3Request.JobInput(2L, "Java job", List.of("java"))), new BigDecimal("0.1"), 20);
     }
 
@@ -246,7 +246,7 @@ class RestAiServiceClientV3Test {
         return new AiCandidateRankingV3Request(UUID.randomUUID(),
                 new AiCandidateRankingV3Request.JobInput(1L, "Java job", List.of("java")),
                 java.util.stream.IntStream.range(0, candidateCount).mapToObj(index ->
-                        new AiCandidateRankingV3Request.CandidateInput(10L + index, 20L + index, "private processed CV", List.of("java"), "en", new BigDecimal("0.99"), "english-spacy-v1-skills-v1")
+                        new AiCandidateRankingV3Request.CandidateInput(10L + index, 20L + index, "private processed CV", List.of("java"), "en", new BigDecimal("0.99"), "english-spacy-v2-skills-v1")
                 ).toList(), new BigDecimal("0.1"), 20, 20);
     }
 

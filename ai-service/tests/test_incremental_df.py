@@ -19,6 +19,7 @@ from offline.incremental_df_store import (
 from offline.tfidf_hydrator import (
     build_artifact_payload,
     hydrate_tfidf_vectorizer,
+    resolve_adaptive_min_df,
     write_artifact_atomically,
 )
 from offline.train_tfidf_incremental import ingest_bootstrap_csvs, run_training
@@ -302,3 +303,61 @@ def test_protected_domain_phrase_survives_min_df_and_cap(
     assert vectorizer.ngram_range == (1, 1)
     assert "ai_engineer" in vectorizer.vocabulary_
     assert "cloud_engineer" in vectorizer.vocabulary_
+
+
+@pytest.mark.parametrize(
+    ("total_docs", "expected_min_df"),
+    [
+        (1, 1),
+        (24, 1),
+        (49, 1),
+        (50, 2),
+        (999, 2),
+        (1_000, 5),
+        (5_000, 5),
+        (10_000, 5),
+        (15_000, 8),
+        (19_127, 10),
+        (30_000, 15),
+        (50_000, 15),
+    ],
+)
+def test_resolve_adaptive_min_df_scales_with_corpus_size(
+    total_docs: int,
+    expected_min_df: int,
+) -> None:
+    assert resolve_adaptive_min_df(total_docs) == expected_min_df
+
+
+def test_adaptive_min_df_prunes_low_df_noise_while_keeping_protected_terms(
+    ai_service_root: Path,
+) -> None:
+    from offline.train_tfidf_incremental import _protected_entity_tokens
+
+    protected = _protected_entity_tokens(
+        ai_service_root / "resources" / "skill_catalog.v1.json",
+        ai_service_root / "resources" / "domain_phrases.en.json",
+    )
+    min_df = resolve_adaptive_min_df(19_127)
+    assert min_df == 10
+
+    vectorizer = hydrate_tfidf_vectorizer(
+        total_docs=19_127,
+        term_df={
+            "java": 1,
+            "ai_engineer": 1,
+            "scalable": 250,
+            "raretypo": 2,
+            "duplicatenoise": 9,
+            "legitdomain": 10,
+        },
+        min_df=min_df,
+        protected_terms=protected,
+    )
+    vocab = vectorizer.vocabulary_
+    assert "java" in vocab
+    assert "ai_engineer" in vocab
+    assert "scalable" in vocab
+    assert "legitdomain" in vocab
+    assert "raretypo" not in vocab
+    assert "duplicatenoise" not in vocab

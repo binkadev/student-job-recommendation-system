@@ -1,0 +1,375 @@
+﻿{
+  "totalDocs": 19345,
+  "vocabSize": 25218,
+  "noisyTermCount": 58,
+  "noisyTermPercent": 0.23,
+  "bucketCounts": {
+    "clean_unprotected": 23650,
+    "cv_boilerplate": 1,
+    "protected_phrase": 178,
+    "protected_skill": 1332,
+    "truncated_lemma_suspect": 57
+  },
+  "bucketExamples": {
+    "clean_unprotected": [
+      "aa",
+      "aac",
+      "aadi",
+      "aaiicon",
+      "aakash",
+      "aakif",
+      "aap",
+      "aasf",
+      "aashish",
+      "aawa",
+      "ab",
+      "abakus",
+      "abandon",
+      "abandonment",
+      "abase"
+    ],
+    "cv_boilerplate": [
+      "hobbies"
+    ],
+    "protected_phrase": [
+      ".net_developer",
+      "account_executive",
+      "ai/ml_engineer",
+      "ai_engineer",
+      "analytics_engineer",
+      "android_developer",
+      "android_engineer",
+      "android_software_engineer",
+      "ansible_development_engineer",
+      "application_developer",
+      "application_engineer",
+      "artificial_intelligence_researcher",
+      "automation_engineer",
+      "automation_test",
+      "automation_tester"
+    ],
+    "protected_skill": [
+      ".net",
+      ".net_core",
+      ".net_framework",
+      ".net_mvc",
+      "1password",
+      "3d_game",
+      "3d_modeling",
+      "3ds_max",
+      "a/b_testing",
+      "abap",
+      "abb",
+      "account_management",
+      "accounting",
+      "acf",
+      "acronis"
+    ],
+    "truncated_lemma_suspect": [
+      "abilitie",
+      "accountabilitie",
+      "activitie",
+      "adjacencie",
+      "antibodie",
+      "atalie",
+      "brownie",
+      "camaraderie",
+      "capabilitie",
+      "carrie",
+      "certifie",
+      "communitie",
+      "deformitie",
+      "dependencie",
+      "diarie"
+    ]
+  },
+  "dfHistogram": {
+    "df=1": 7566,
+    "df=2": 4413,
+    "df=3": 1968,
+    "df=4": 1411,
+    "df=5..9": 2758,
+    "df=10..49": 3591,
+    "df>=50": 3511
+  },
+  "projectedVocabByMinDf": {
+    "2": {
+      "total": 17736,
+      "protected": 1510,
+      "cleanUnprotected": 16189,
+      "noisyUnprotected": 37
+    },
+    "3": {
+      "total": 13409,
+      "protected": 1510,
+      "cleanUnprotected": 11877,
+      "noisyUnprotected": 22
+    },
+    "5": {
+      "total": 10149,
+      "protected": 1510,
+      "cleanUnprotected": 8625,
+      "noisyUnprotected": 14
+    },
+    "8": {
+      "total": 8299,
+      "protected": 1510,
+      "cleanUnprotected": 6777,
+      "noisyUnprotected": 12
+    },
+    "10": {
+      "total": 7577,
+      "protected": 1510,
+      "cleanUnprotected": 6057,
+      "noisyUnprotected": 10
+    },
+    "15": {
+      "total": 6541,
+      "protected": 1510,
+      "cleanUnprotected": 5022,
+      "noisyUnprotected": 9
+    }
+  },
+  "topHighIdfNoise": [
+    {
+      "term": "adjacencie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "atalie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "deformitie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "diarie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "elanie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "entrie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "experie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "foundarie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "ideologie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "junkie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "laboratorie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "newbie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "qualitie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "reckie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "responsibiltie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "rewerie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "surgerie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "synchronie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "therapie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "tivitie",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "worke",
+      "df": 1,
+      "idf": 10.1771,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "brownie",
+      "df": 2,
+      "idf": 9.7716,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "capabilitie",
+      "df": 2,
+      "idf": 9.7716,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "carrie",
+      "df": 2,
+      "idf": 9.7716,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "certifie",
+      "df": 2,
+      "idf": 9.7716,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "formalitie",
+      "df": 2,
+      "idf": 9.7716,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "geographie",
+      "df": 2,
+      "idf": 9.7716,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "ndustrie",
+      "df": 2,
+      "idf": 9.7716,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "outvie",
+      "df": 2,
+      "idf": 9.7716,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "personalitie",
+      "df": 2,
+      "idf": 9.7716,
+      "buckets": [
+        "truncated_lemma_suspect"
+      ]
+    }
+  ]
+}

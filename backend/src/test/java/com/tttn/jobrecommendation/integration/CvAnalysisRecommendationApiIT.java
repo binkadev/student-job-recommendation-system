@@ -105,7 +105,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                   "skills": [" Java ", "Spring   Boot", "PostgreSQL", "java"],
                   "languageCode": "EN",
                   "languageConfidence": 0.98,
-                  "processingVersion": "english-spacy-v1-skills-v1",
+                  "processingVersion": "english-spacy-v2-skills-v1",
                   "warnings": [" Layout fallback used "]
                 }
                 """));
@@ -204,7 +204,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("READY"))
                 .andExpect(jsonPath("$.data.languageCode").value("en"))
                 .andExpect(jsonPath("$.data.languageConfidence").value(0.98))
-                .andExpect(jsonPath("$.data.processingVersion").value("english-spacy-v1-skills-v1"))
+                .andExpect(jsonPath("$.data.processingVersion").value("english-spacy-v2-skills-v1"))
                 .andExpect(jsonPath("$.data.warnings[0]").value("Layout fallback used"))
                 .andExpect(jsonPath("$.data.analyzedAt").isNotEmpty());
         CvFile analyzed = cvFileRepository.findById(cvFile.getId()).orElseThrow();
@@ -214,7 +214,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
         assertThat(analyzed.getAnalysisStatus()).isEqualTo(CvAnalysisStatus.READY);
         assertThat(analyzed.getLanguageCode()).isEqualTo("en");
         assertThat(analyzed.getLanguageConfidence()).isEqualByComparingTo("0.9800");
-        assertThat(analyzed.getProcessingVersion()).isEqualTo("english-spacy-v1-skills-v1");
+        assertThat(analyzed.getProcessingVersion()).isEqualTo("english-spacy-v2-skills-v1");
         assertThat(analyzed.getAnalysisWarnings()).containsExactly("Layout fallback used");
         assertThat(analyzed.getAnalyzedAt()).isNotNull();
         assertThat(studentSkillRepository.findByStudentIdOrderByIdAsc(student.getId()))
@@ -297,7 +297,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                       "skills": ["Java", "Spring Boot"],
                       "languageCode": "en",
                       "languageConfidence": 0.97,
-                      "processingVersion": "english-spacy-v1-skills-v1",
+                      "processingVersion": "english-spacy-v2-skills-v1",
                       "warnings": []
                     }
                     """ : """
@@ -307,7 +307,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                       "skills": ["Python", "FastAPI"],
                       "languageCode": "en",
                       "languageConfidence": 0.96,
-                      "processingVersion": "english-spacy-v1-skills-v1",
+                      "processingVersion": "english-spacy-v2-skills-v1",
                       "warnings": []
                     }
                     """);
@@ -487,7 +487,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
         assertThat(request.get("cv").get("languageCode").asText()).isEqualTo("en");
         assertThat(request.get("cv").get("languageConfidence").decimalValue()).isEqualByComparingTo("0.99");
         assertThat(request.get("cv").get("processingVersion").asText())
-                .isEqualTo("english-spacy-v1-skills-v1");
+                .isEqualTo("english-spacy-v2-skills-v1");
         assertThat(idsOfText(request.get("cv").get("skills")))
                 .containsExactly("java", "spring boot");
         JsonNode firstJobInput = request.get("jobs").get(0);
@@ -1007,7 +1007,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
         cvFile.setAnalysisStatus(CvAnalysisStatus.READY);
         cvFile.setLanguageCode("en");
         cvFile.setLanguageConfidence(new BigDecimal("0.99"));
-        cvFile.setProcessingVersion("english-spacy-v1-skills-v1");
+        cvFile.setProcessingVersion("english-spacy-v2-skills-v1");
         return cvFileRepository.saveAndFlush(cvFile);
     }
 

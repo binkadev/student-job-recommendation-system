@@ -603,7 +603,7 @@ class CandidateRankingOrchestrationIT extends AbstractPostgresIntegrationTest {
         cv.setAnalysisStatus(CvAnalysisStatus.READY);
         cv.setLanguageCode("en");
         cv.setLanguageConfidence(new BigDecimal("0.9900"));
-        cv.setProcessingVersion("english-spacy-v1-skills-v1");
+        cv.setProcessingVersion("english-spacy-v2-skills-v1");
         cv.setAnalyzedAt(LocalDateTime.of(2026, 8, 1, 10, 0).plusMinutes(minuteOffset));
         return cvFileRepository.saveAndFlush(cv);
     }

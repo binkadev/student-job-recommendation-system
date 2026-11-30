@@ -16,7 +16,7 @@ import java.util.List;
  */
 public final class JobTextContentHasher {
 
-    public static final String PROCESSING_VERSION = "english-spacy-v1-skills-v1";
+    public static final String PROCESSING_VERSION = "english-spacy-v2-skills-v1";
     public static final BigDecimal LANGUAGE_CONFIDENCE_THRESHOLD = new BigDecimal("0.65");
 
     private JobTextContentHasher() {

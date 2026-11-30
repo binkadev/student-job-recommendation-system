@@ -21,6 +21,7 @@ from typing import Iterable, Sequence
 import spacy
 from spacy.symbols import ORTH
 
+from core.constants import PROCESSING_VERSION
 from nlp.skill_canonicalizer import (
     SkillCatalog,
     load_skill_catalog,
@@ -52,12 +53,18 @@ _SPECIAL_TOKEN_SPELLINGS = (
     "C++",
     "c#",
     "C#",
+    "f#",
+    "F#",
     ".net",
     ".NET",
     ".Net",
     "asp.net",
     "ASP.NET",
     "Asp.Net",
+    "ado.net",
+    "ADO.NET",
+    "vb.net",
+    "VB.NET",
     "node.js",
     "Node.js",
     "Node.JS",
@@ -69,6 +76,7 @@ _SPECIAL_TOKEN_SPELLINGS = (
     "nuxt.js",
     "Nuxt.js",
     "Nuxt.JS",
+    "NUXT.JS",
     "vue.js",
     "Vue.js",
     "Vue.JS",
@@ -78,9 +86,33 @@ _SPECIAL_TOKEN_SPELLINGS = (
     "react.js",
     "React.js",
     "React.JS",
+    "angular.js",
+    "Angular.js",
+    "nest.js",
+    "Nest.js",
+    "three.js",
+    "Three.js",
+    "web3.js",
+    "Web3.js",
+    "draw.io",
+    "Draw.io",
+    "vert.x",
+    "Vert.x",
+    "http/2",
+    "HTTP/2",
     "ci/cd",
     "CI/CD",
     "Ci/Cd",
+    "tcp/ip",
+    "TCP/IP",
+    "pl/sql",
+    "PL/SQL",
+    "t-sql",
+    "T-SQL",
+    "ui/ux",
+    "UI/UX",
+    "ai/ml",
+    "AI/ML",
     "scikit-learn",
     "Scikit-learn",
     "Scikit-Learn",
@@ -234,10 +266,21 @@ def _compute_manifest_hash(
     catalog_path: Path,
     phrases_path: Path,
     base_model_version: str,
+    pipes: Sequence[str],
 ) -> str:
     digest = hashlib.sha256()
+    digest.update(f"processing_version={PROCESSING_VERSION}\n".encode("utf-8"))
     digest.update(f"spacy={spacy.__version__}\n".encode("utf-8"))
     digest.update(f"base={_BASE_MODEL_NAME}:{base_model_version}\n".encode("utf-8"))
+    digest.update(f"pipes={','.join(pipes)}\n".encode("utf-8"))
+    digest.update(
+        f"special_tokens={','.join(sorted(_SPECIAL_TOKEN_SPELLINGS))}\n".encode("utf-8")
+    )
+    short_aliases_repr = ",".join(
+        f"{alias}:{'|'.join(spellings)}"
+        for alias, spellings in sorted(_CONVENTIONAL_SHORT_ALIASES.items())
+    )
+    digest.update(f"short_aliases={short_aliases_repr}\n".encode("utf-8"))
     digest.update(b"catalog:\n")
     digest.update(catalog_path.read_bytes())
     digest.update(b"\nphrases:\n")
@@ -250,6 +293,7 @@ def build_spacy_model(
     output_dir: Path = _DEFAULT_OUTPUT_DIR,
     catalog_path: Path = _DEFAULT_CATALOG_PATH,
     phrases_path: Path = _DEFAULT_PHRASES_PATH,
+    include_parser: bool = False,
 ) -> dict[str, object]:
     """Compile and persist the offline spaCy custom English model atomically."""
 
@@ -259,7 +303,11 @@ def build_spacy_model(
         skill_catalog=catalog,
     )
 
-    nlp = spacy.load(_BASE_MODEL_NAME)
+    nlp = (
+        spacy.load(_BASE_MODEL_NAME)
+        if include_parser
+        else spacy.load(_BASE_MODEL_NAME, exclude=["parser"])
+    )
     base_model_version = str(nlp.meta.get("version", "unknown"))
 
     # Preserve technical punctuation tokens inside spaCy's tokenizer.
@@ -276,8 +324,8 @@ def build_spacy_model(
     patterns = _build_patterns(nlp, catalog, domain_phrases)
     ruler.add_patterns(patterns)
 
-    # Merge spans into single atomic tokens AFTER ner so PERSON spans merge
-    # cleanly too (and are dropped in Stage 3) while SKILL/CUSTOM_PHRASE spans
+    # Merge spans into single atomic tokens AFTER ner so statistical NER spans
+    # merge cleanly (and are dropped in Stage 3) while SKILL/CUSTOM_PHRASE spans
     # keep their exact canonical ent_id_.
     nlp.add_pipe("merge_entities", after="ner")
 
@@ -285,9 +333,11 @@ def build_spacy_model(
         catalog_path=catalog_path,
         phrases_path=phrases_path,
         base_model_version=base_model_version,
+        pipes=nlp.pipe_names,
     )
     manifest: dict[str, object] = {
         "nlpModelHash": model_hash,
+        "processingVersion": PROCESSING_VERSION,
         "baseModel": _BASE_MODEL_NAME,
         "baseModelVersion": base_model_version,
         "spacyVersion": spacy.__version__,
@@ -333,11 +383,17 @@ def main(arguments: Sequence[str] | None = None) -> int:
         type=Path,
         default=_DEFAULT_PHRASES_PATH,
     )
+    parser.add_argument(
+        "--include-parser",
+        action="store_true",
+        help="Retain spaCy's dependency parser pipe (excluded by default for CPU/RAM savings)",
+    )
     args = parser.parse_args(arguments)
     manifest = build_spacy_model(
         output_dir=args.output_dir,
         catalog_path=args.catalog_path,
         phrases_path=args.phrases_path,
+        include_parser=args.include_parser,
     )
     print(
         "Compiled spaCy custom model: "

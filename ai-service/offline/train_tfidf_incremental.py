@@ -54,6 +54,7 @@ from offline.tfidf_hydrator import (
     DEFAULT_NGRAM_RANGE,
     build_artifact_payload,
     hydrate_tfidf_vectorizer,
+    resolve_adaptive_min_df,
     write_artifact_atomically,
 )
 from schemas.common import LanguageCode
@@ -508,7 +509,7 @@ def run_training(
         term_df = store.read_term_df()
 
     effective_min_df = (
-        min_df if min_df is not None else (2 if total_docs >= 50 else 1)
+        min_df if min_df is not None else resolve_adaptive_min_df(total_docs)
     )
     vectorizer = hydrate_tfidf_vectorizer(
         total_docs=total_docs,
@@ -525,6 +526,8 @@ def run_training(
         nlp_model_hash=pipeline.model_hash,
         bootstrap_doc_count=bootstrap_count,
         live_doc_count=live_count,
+        min_df=effective_min_df,
+        max_df_fraction=max_df_fraction,
     )
     write_artifact_atomically(payload=payload, output_path=output_path)
 

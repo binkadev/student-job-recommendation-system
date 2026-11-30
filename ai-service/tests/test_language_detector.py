@@ -103,3 +103,15 @@ def test_lexicon_constants_are_non_empty_frozensets() -> None:
     assert isinstance(ENGLISH_SIGNAL_WORDS, frozenset) and ENGLISH_SIGNAL_WORDS
     assert isinstance(ENGLISH_RESUME_MARKER_WORDS, frozenset) and ENGLISH_RESUME_MARKER_WORDS
     assert isinstance(ENGLISH_RESUME_MARKER_PHRASES, frozenset) and ENGLISH_RESUME_MARKER_PHRASES
+
+
+def test_english_document_with_pdf_mojibake_stays_confident_english() -> None:
+    noisy_english = (
+        "Project trackingÂ ï¼ Experience with software development and "
+        "backend projectsÂ· for our team."
+    )
+    detection = detect_language(noisy_english)
+
+    assert detection.language_code is LanguageCode.ENGLISH
+    assert detection.confidence >= LANGUAGE_CONFIDENCE_THRESHOLD
+    assert detection.non_english_signal_count == 0

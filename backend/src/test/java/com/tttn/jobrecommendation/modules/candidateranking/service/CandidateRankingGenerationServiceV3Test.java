@@ -116,7 +116,7 @@ class CandidateRankingGenerationServiceV3Test {
     private CandidateRankingV3GenerationContext context(boolean empty) {
         UUID requestId = UUID.randomUUID();
         CandidateRankingJobSnapshot job = new CandidateRankingJobSnapshot(JOB, "Backend", "Build", "Java", List.of("java"), LocalDateTime.of(2026, 1, 1, 1, 0));
-        List<CandidateRankingCandidateSnapshot> snapshots = empty ? List.of() : List.of(new CandidateRankingCandidateSnapshot(44L, ApplicationStatus.PENDING, 55L, "ignored", "processed", List.of("java"), CvAnalysisStatus.READY, "en", BigDecimal.ONE, "english-spacy-v1-skills-v1", LocalDateTime.of(2026, 1, 1, 0, 0)));
+        List<CandidateRankingCandidateSnapshot> snapshots = empty ? List.of() : List.of(new CandidateRankingCandidateSnapshot(44L, ApplicationStatus.PENDING, 55L, "ignored", "processed", List.of("java"), CvAnalysisStatus.READY, "en", BigDecimal.ONE, "english-spacy-v2-skills-v1", LocalDateTime.of(2026, 1, 1, 0, 0)));
         List<AiCandidateRankingV3Request.CandidateInput> candidates = snapshots.stream().map(c -> new AiCandidateRankingV3Request.CandidateInput(c.applicationId(), c.cvId(), c.processedText(), c.canonicalExtractedSkills(), c.languageCode(), c.languageConfidence(), c.processingVersion())).toList();
         CandidateRankingV3PreparationResult preparation = new CandidateRankingV3PreparationResult(job, new AiCandidateRankingV3Request.JobInput(JOB, "Backend Build Java", List.of("java")), snapshots, candidates, new CandidateRankingCorpusCounters(snapshots.size(), snapshots.size(), 0, 0, 0), "a".repeat(64));
         return new CandidateRankingV3GenerationContext(RUN, COMPANY, JOB, requestId, new AiCandidateRankingV3Request(requestId, preparation.aiJobInput(), candidates, THRESHOLD, 2, 3), preparation);

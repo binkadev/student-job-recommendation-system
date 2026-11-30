@@ -216,7 +216,7 @@ class CandidateRankingCorpusPreparationIT extends AbstractPostgresIntegrationTes
         cv.setAnalysisStatus(CvAnalysisStatus.READY);
         cv.setLanguageCode("en");
         cv.setLanguageConfidence(new java.math.BigDecimal("0.9900"));
-        cv.setProcessingVersion("english-spacy-v1-skills-v1");
+        cv.setProcessingVersion("english-spacy-v2-skills-v1");
         cv.setAnalyzedAt(LocalDateTime.of(2026, 8, 1, 10, 0).plusMinutes(cv.getId()));
         return cvFileRepository.saveAndFlush(cv);
     }

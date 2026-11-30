@@ -63,7 +63,7 @@ class RecommendationPersistenceFailureIT extends AbstractPostgresIntegrationTest
         cvFile.setAnalysisStatus(CvAnalysisStatus.READY);
         cvFile.setLanguageCode("en");
         cvFile.setLanguageConfidence(new java.math.BigDecimal("0.99"));
-        cvFile.setProcessingVersion("english-spacy-v1-skills-v1");
+        cvFile.setProcessingVersion("english-spacy-v2-skills-v1");
         cvFileRepository.saveAndFlush(cvFile);
 
         Company company = createCompany(

@@ -98,12 +98,12 @@ class AiCandidateRankingV3ResponseValidatorTest {
     private void assertInvalid(AiCandidateRankingV3Response response){assertThatThrownBy(()->validator.validate(requestId,BigDecimal.ZERO,2,2,preparation(),response)).isInstanceOf(AppException.class);}
     private void assertInvalidThreshold(AiCandidateRankingV3Response response,BigDecimal threshold){assertThatThrownBy(()->validator.validate(requestId,threshold,2,2,preparation(),response)).isInstanceOf(AppException.class);}
     private CandidateRankingV3PreparationResult preparation(){
-        List<CandidateRankingCandidateSnapshot> candidates=List.of(10L,20L,30L,40L).stream().map(id->new CandidateRankingCandidateSnapshot(id,ApplicationStatus.PENDING,id+100,"ignored","processed",List.of("java","spring boot"),CvAnalysisStatus.READY,"en",BigDecimal.ONE,"english-spacy-v1-skills-v1",LocalDateTime.now())).toList();
+        List<CandidateRankingCandidateSnapshot> candidates=List.of(10L,20L,30L,40L).stream().map(id->new CandidateRankingCandidateSnapshot(id,ApplicationStatus.PENDING,id+100,"ignored","processed",List.of("java","spring boot"),CvAnalysisStatus.READY,"en",BigDecimal.ONE,"english-spacy-v2-skills-v1",LocalDateTime.now())).toList();
         var job=new CandidateRankingJobSnapshot(1L,"job","","",List.of("java","spring boot"),LocalDateTime.now());
         return new CandidateRankingV3PreparationResult(job,new AiCandidateRankingV3Request.JobInput(1L,"job",job.canonicalSkills()),candidates,List.of(),new CandidateRankingCorpusCounters(4,4,0,0,0),"a".repeat(64));
     }
     private CandidateRankingV3PreparationResult zeroPreparation(){
-        var candidate=new CandidateRankingCandidateSnapshot(10L,ApplicationStatus.PENDING,110L,"ignored","processed",List.of("java"),CvAnalysisStatus.READY,"en",BigDecimal.ONE,"english-spacy-v1-skills-v1",LocalDateTime.now());
+        var candidate=new CandidateRankingCandidateSnapshot(10L,ApplicationStatus.PENDING,110L,"ignored","processed",List.of("java"),CvAnalysisStatus.READY,"en",BigDecimal.ONE,"english-spacy-v2-skills-v1",LocalDateTime.now());
         var job=new CandidateRankingJobSnapshot(1L,"job","","",List.of(),LocalDateTime.now());
         return new CandidateRankingV3PreparationResult(job,new AiCandidateRankingV3Request.JobInput(1L,"job",List.of()),List.of(candidate),List.of(),new CandidateRankingCorpusCounters(1,1,0,0,0),"a".repeat(64));
     }

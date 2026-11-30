@@ -35,7 +35,7 @@ HEALTH_BODY = {
     "algorithm": "tfidf-cosine-hybrid",
     "recommendationVersion": "english-global-idf-recommendation-v1",
     "candidateRankingVersion": "english-global-idf-candidate-ranking-v1",
-    "processingVersion": "english-spacy-v1-skills-v1",
+    "processingVersion": "english-spacy-v2-skills-v1",
     "nlpModelHash": main.runtime.spacy_pipeline.model_hash,
     "tfidfModelVersion": main.runtime.tfidf_artifact.model_version,
     "tfidfModelSource": main.runtime.tfidf_artifact.source_kind,

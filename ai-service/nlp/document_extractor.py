@@ -45,13 +45,30 @@ def preflight_docx(document: UploadedDocument) -> None:
             raise document_extraction_error()
 
 
+_PDF_DEDUPE_TOLERANCE = 1.5
+
+
+def _extract_page_text_deduped(page: pdfplumber.page.Page) -> str:
+    """Deduplicate overlapping faux-bold PDF glyphs before extracting text."""
+
+    try:
+        deduped_text = page.dedupe_chars(
+            tolerance=_PDF_DEDUPE_TOLERANCE
+        ).extract_text()
+        if deduped_text and deduped_text.strip():
+            return deduped_text
+    except Exception:
+        pass
+    return page.extract_text() or ""
+
+
 def extract_from_pdf(content: bytes) -> str:
     """Extract all text from a PDF byte stream, page by page."""
 
     text_pages: list[str] = []
     with pdfplumber.open(BytesIO(content)) as pdf:
         for page in pdf.pages:
-            extracted = page.extract_text()
+            extracted = _extract_page_text_deduped(page)
             if extracted:
                 text_pages.append(extracted)
     return "\n".join(text_pages)

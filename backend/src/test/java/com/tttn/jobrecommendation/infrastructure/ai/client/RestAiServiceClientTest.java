@@ -71,7 +71,7 @@ class RestAiServiceClientTest {
                       "skills": ["Java", "Spring Boot"],
                       "languageCode": "en",
                       "languageConfidence": 0.98,
-                      "processingVersion": "english-spacy-v1-skills-v1",
+                      "processingVersion": "english-spacy-v2-skills-v1",
                       "warnings": []
                     }
                     """);
@@ -106,7 +106,7 @@ class RestAiServiceClientTest {
                       "skills": ["java"],
                       "languageCode": "en",
                       "languageConfidence": 0.98,
-                      "processingVersion": "english-spacy-v1-skills-v1",
+                      "processingVersion": "english-spacy-v2-skills-v1",
                       "warnings": []
                     }
                     """);

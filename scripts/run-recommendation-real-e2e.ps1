@@ -127,7 +127,7 @@ try {
 INSERT INTO skills (name, normalized_name, category) VALUES
  ('Java','java','Backend'),('Spring Boot','spring boot','Backend'),('PostgreSQL','postgresql','Database'),('Docker','docker','DevOps');
 INSERT INTO cv_files (student_id,file_name,original_file_name,stored_file_name,file_url,file_path,content_type,file_size,extracted_text,processed_text,extracted_skills,is_active,analysis_status,language_code,language_confidence,processing_version,analyzed_at)
-SELECT s.id,'student.pdf','student.pdf','student.pdf','e2e/student.pdf','e2e/student.pdf','application/pdf',128,'ignored','software_engineer java spring_boot build rest_api postgresql docker','["docker","java","postgresql","spring boot"]',TRUE,'READY','en',0.99,'english-spacy-v1-skills-v1',CURRENT_TIMESTAMP FROM students s JOIN users u ON u.id=s.user_id WHERE u.email='recommendation-e2e-student@example.test';
+SELECT s.id,'student.pdf','student.pdf','student.pdf','e2e/student.pdf','e2e/student.pdf','application/pdf',128,'ignored','software_engineer java spring_boot build rest_api postgresql docker','["docker","java","postgresql","spring boot"]',TRUE,'READY','en',0.99,'english-spacy-v2-skills-v1',CURRENT_TIMESTAMP FROM students s JOIN users u ON u.id=s.user_id WHERE u.email='recommendation-e2e-student@example.test';
 -- There is no public Admin registration. Bootstrap one NEW test-only identity
 -- in this fresh owned DB, reusing only the random fixture password's BCrypt hash.
 INSERT INTO users (email,password_hash,full_name,role,status)

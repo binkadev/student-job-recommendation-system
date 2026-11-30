@@ -246,3 +246,43 @@ def test_build_spacy_model_rejects_cross_file_entity_id_collision(
             catalog_path=catalog_path,
             phrases_path=phrases_path,
         )
+
+
+def test_checked_in_spacy_model_excludes_parser_and_preserves_all_special_aliases(
+    spacy_pipeline,
+) -> None:
+    import re
+    from nlp.english_pipeline import tokenize_english
+    from offline.build_spacy_model import canonical_to_entity_id
+
+    assert "parser" not in spacy_pipeline.nlp.pipe_names
+    catalog = load_default_catalog()
+    for canonical, aliases in catalog.canonical_to_aliases.items():
+        expected = canonical_to_entity_id(canonical)
+        for alias in aliases:
+            if re.search(r"[^a-z ]", alias):
+                tokens = tokenize_english(
+                    f"Experience with {alias} in production.",
+                    nlp=spacy_pipeline.nlp,
+                )
+                assert expected in tokens, (
+                    f"Special/digit alias {alias!r} -> {expected!r} lost in {tokens!r}"
+                )
+
+
+def test_manifest_hash_rotates_when_pipes_differ(tmp_path: Path) -> None:
+    from offline.build_spacy_model import _DEFAULT_CATALOG_PATH, _compute_manifest_hash
+
+    without_parser = _compute_manifest_hash(
+        catalog_path=_DEFAULT_CATALOG_PATH,
+        phrases_path=_DEFAULT_PHRASES_PATH,
+        base_model_version="3.8.0",
+        pipes=["tok2vec", "tagger", "attribute_ruler", "lemmatizer", "entity_ruler", "ner", "merge_entities"],
+    )
+    with_parser = _compute_manifest_hash(
+        catalog_path=_DEFAULT_CATALOG_PATH,
+        phrases_path=_DEFAULT_PHRASES_PATH,
+        base_model_version="3.8.0",
+        pipes=["tok2vec", "tagger", "parser", "attribute_ruler", "lemmatizer", "entity_ruler", "ner", "merge_entities"],
+    )
+    assert without_parser != with_parser
