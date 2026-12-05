@@ -10,7 +10,7 @@ from .dataset import DatasetValidationError, _read_json, _require_positive_json_
 
 
 ALGORITHM = "tfidf-cosine-hybrid"
-ALGORITHM_VERSION = "english-global-idf-recommendation-v1"
+ALGORITHM_VERSION = "english-global-idf-recommendation-v2"
 RESULT_FIELDS = (
     "jobId", "rankPosition", "tierRankPosition", "rankingTier",
     "rankingScore", "textScore", "skillScore", "overallScore", "scoringStrategy",

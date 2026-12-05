@@ -382,7 +382,7 @@ class AutomaticNotificationsApiIT extends AbstractPostgresWebIntegrationTest {
             AiRecommendationV3Request request = invocation.getArgument(0);
             AiRecommendationV3Request.JobInput job = request.jobs().getFirst();
             BigDecimal textScore = new BigDecimal("0.33333333");
-            return new AiRecommendationV3Response(request.requestId(), "tfidf-cosine-hybrid", "english-global-idf-recommendation-v1",
+            return new AiRecommendationV3Response(request.requestId(), "tfidf-cosine-hybrid", "english-global-idf-recommendation-v2",
                     List.of(new AiRecommendationV3Response.Result(job.id(), RecommendationRankingTier.PRIMARY,
                             textScore, textScore, textScore, BigDecimal.ZERO.setScale(8),
                             RecommendationScoringStrategy.SAME_LANGUAGE_HYBRID, List.of(), job.skills(), "Java overlap")));

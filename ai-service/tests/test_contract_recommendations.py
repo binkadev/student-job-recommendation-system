@@ -49,8 +49,8 @@ def primary_result() -> dict:
     return {
         "jobId": 10,
         "rankingTier": "PRIMARY",
-        "rankingScore": 0.72,
-        "overallScore": 0.72,
+        "rankingScore": 0.75,
+        "overallScore": 0.75,
         "textScore": 0.65,
         "skillScore": 0.85,
         "scoringStrategy": "SAME_LANGUAGE_HYBRID",
@@ -225,7 +225,7 @@ def test_exact_v3_metadata_and_primary_fallback_results_are_valid() -> None:
     )
 
     assert response.algorithm == "tfidf-cosine-hybrid"
-    assert response.algorithmVersion == "english-global-idf-recommendation-v1"
+    assert response.algorithmVersion == "english-global-idf-recommendation-v2"
     assert set(RecommendationResult.model_fields) == {
         "jobId",
         "rankingTier",

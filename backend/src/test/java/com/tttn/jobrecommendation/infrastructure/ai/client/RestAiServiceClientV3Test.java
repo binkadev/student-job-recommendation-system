@@ -252,13 +252,13 @@ class RestAiServiceClientV3Test {
 
     private String studentResponse(UUID requestId, String suffix) {
         return """
-                {"requestId":"%s","algorithm":"tfidf-cosine-hybrid","algorithmVersion":"english-global-idf-recommendation-v1","results":[{"jobId":2,"rankingTier":"PRIMARY","rankingScore":0.75000000,"overallScore":0.75000000,"textScore":0.65000000,"skillScore":0.93571429,"scoringStrategy":"SAME_LANGUAGE_HYBRID","matchedSkills":["java"],"missingSkills":[],"reason":"reason"}]%s}
+                {"requestId":"%s","algorithm":"tfidf-cosine-hybrid","algorithmVersion":"english-global-idf-recommendation-v2","results":[{"jobId":2,"rankingTier":"PRIMARY","rankingScore":0.75000000,"overallScore":0.75000000,"textScore":0.60000000,"skillScore":0.90000000,"scoringStrategy":"SAME_LANGUAGE_HYBRID","matchedSkills":["java"],"missingSkills":[],"reason":"reason"}]%s}
                 """.formatted(requestId, suffix);
     }
 
     private String companyResponse(String requestId, String suffix) {
         return """
-                {"requestId":"%s","algorithm":"tfidf-cosine-hybrid","algorithmVersion":"english-global-idf-candidate-ranking-v1","results":[{"applicationId":10,"cvId":20,"rankingTier":"FALLBACK","rankingScore":0.50000000,"overallScore":null,"textScore":null,"skillScore":0.50000000,"scoringStrategy":"CROSS_LANGUAGE_SKILL_BASED","matchedSkills":["java"],"missingSkills":[]}]%s}
+                {"requestId":"%s","algorithm":"tfidf-cosine-hybrid","algorithmVersion":"english-global-idf-candidate-ranking-v2","results":[{"applicationId":10,"cvId":20,"rankingTier":"FALLBACK","rankingScore":0.50000000,"overallScore":null,"textScore":null,"skillScore":0.50000000,"scoringStrategy":"CROSS_LANGUAGE_SKILL_BASED","matchedSkills":["java"],"missingSkills":[]}]%s}
                 """.formatted(requestId, suffix);
     }
 

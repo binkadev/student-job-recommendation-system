@@ -35,7 +35,7 @@ def _hybrid_rank(
     for (job_id, _job_text, job_skills), text_score in zip(jobs, text_scores, strict=True):
         if job_skills:
             skill_score = len(cv_skills & job_skills) / len(job_skills)
-            overall = 0.65 * text_score + 0.35 * skill_score
+            overall = 0.50 * text_score + 0.50 * skill_score
         else:
             overall = text_score
         scored.append((round(overall, 8), job_id))

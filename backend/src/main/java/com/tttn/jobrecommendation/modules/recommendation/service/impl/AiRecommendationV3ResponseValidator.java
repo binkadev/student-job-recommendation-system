@@ -28,8 +28,8 @@ class AiRecommendationV3ResponseValidator {
     private static final int MAX_SKILLS = 100;
     private static final int MAX_SKILL_LENGTH = 150;
     private static final int MAX_REASON_LENGTH = 2_000;
-    private static final BigDecimal TEXT_WEIGHT = new BigDecimal("0.65");
-    private static final BigDecimal SKILL_WEIGHT = new BigDecimal("0.35");
+    private static final BigDecimal TEXT_WEIGHT = new BigDecimal("0.50");
+    private static final BigDecimal SKILL_WEIGHT = new BigDecimal("0.50");
     private static final BigDecimal FORMULA_ALLOWANCE = new BigDecimal("0.00000001");
 
     private final SkillCatalogCanonicalizer canonicalizer;

@@ -228,7 +228,7 @@ WHERE u.email LIKE 'candidate-ranking-e2e-student-%@example.test';
     $runId = [string]$run.id
     Assert-Condition ($run.status -eq 'SUCCESS') 'Run must finish synchronously as SUCCESS.'
     Assert-Condition ($run.algorithm -eq 'tfidf-cosine-hybrid') 'Run algorithm must match the locked contract.'
-    Assert-Condition ($run.algorithmVersion -eq 'english-global-idf-candidate-ranking-v1') 'Run algorithm version must match the locked contract.'
+    Assert-Condition ($run.algorithmVersion -eq 'english-global-idf-candidate-ranking-v2') 'Run algorithm version must match the locked contract.'
     Assert-Condition ([decimal]$run.threshold -eq [decimal]0) 'Run threshold must be preserved.'
     Assert-Condition ($null -eq $run.requestedLimit) 'V3 run requestedLimit must be null.'
     Assert-Condition ($run.requestedPrimaryLimit -eq 2 -and $run.requestedFallbackLimit -eq 1) 'V3 tier limits must be preserved.'
@@ -313,7 +313,7 @@ GROUP BY r.id, r.status, r.algorithm, r.algorithm_version;
     Assert-Condition ($persistedParts.Count -eq 6) 'Persisted run summary must contain exactly six fields.'
     Assert-Condition ($persistedParts[0] -eq 'SUCCESS') 'Persisted run status must be SUCCESS.'
     Assert-Condition ($persistedParts[1] -eq 'tfidf-cosine-hybrid') 'Persisted run algorithm must match the locked contract.'
-    Assert-Condition ($persistedParts[2] -eq 'english-global-idf-candidate-ranking-v1') 'Persisted run algorithm version must match the locked contract.'
+    Assert-Condition ($persistedParts[2] -eq 'english-global-idf-candidate-ranking-v2') 'Persisted run algorithm version must match the locked contract.'
     Assert-Condition ($persistedParts[3] -eq '3' -and $persistedParts[4] -eq '3' -and $persistedParts[5] -eq '3') 'Persisted result set must have no partial duplicates.'
     Assert-Condition ((Invoke-DatabaseScalar "SELECT COUNT(*) FROM candidate_ranking_runs WHERE job_id = $jobId AND status = 'PROCESSING';") -eq '0') 'No PROCESSING run may remain.'
     $runLimits = Invoke-DatabaseScalar "SELECT COALESCE(requested_limit::text, 'NULL') || '|' || requested_primary_limit || '|' || requested_fallback_limit FROM candidate_ranking_runs WHERE id = $runId;"

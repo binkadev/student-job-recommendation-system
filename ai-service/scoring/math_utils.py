@@ -5,8 +5,8 @@ from decimal import Context, Decimal, localcontext
 from core.constants import PUBLIC_SCORE_QUANTUM, PUBLIC_SCORE_ROUNDING
 
 
-TEXT_WEIGHT = Decimal("0.65")
-SKILL_WEIGHT = Decimal("0.35")
+TEXT_WEIGHT = Decimal("0.50")
+SKILL_WEIGHT = Decimal("0.50")
 ZERO = Decimal("0")
 ONE = Decimal("1")
 

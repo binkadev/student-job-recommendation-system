@@ -33,8 +33,8 @@ HEALTH_BODY = {
     "status": "ok",
     "service": "job-recommendation-ai",
     "algorithm": "tfidf-cosine-hybrid",
-    "recommendationVersion": "english-global-idf-recommendation-v1",
-    "candidateRankingVersion": "english-global-idf-candidate-ranking-v1",
+    "recommendationVersion": "english-global-idf-recommendation-v2",
+    "candidateRankingVersion": "english-global-idf-candidate-ranking-v2",
     "processingVersion": "english-spacy-v2-skills-v1",
     "nlpModelHash": main.runtime.spacy_pipeline.model_hash,
     "tfidfModelVersion": main.runtime.tfidf_artifact.model_version,
@@ -166,7 +166,7 @@ def test_valid_internal_request_preserves_behavior_and_trace_header() -> None:
     assert response.json() == {
         "requestId": payload["requestId"],
         "algorithm": "tfidf-cosine-hybrid",
-        "algorithmVersion": "english-global-idf-recommendation-v1",
+        "algorithmVersion": "english-global-idf-recommendation-v2",
         "results": [],
     }
 

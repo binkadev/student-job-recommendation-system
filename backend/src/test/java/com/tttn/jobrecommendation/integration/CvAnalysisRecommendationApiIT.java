@@ -462,13 +462,13 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"))
                 .andExpect(jsonPath("$.data.algorithm").value("tfidf-cosine-hybrid"))
-                .andExpect(jsonPath("$.data.algorithmVersion").value("english-global-idf-recommendation-v1"))
+                .andExpect(jsonPath("$.data.algorithmVersion").value("english-global-idf-recommendation-v2"))
                 .andExpect(jsonPath("$.data.totalJobsScanned").value(3))
                 .andExpect(jsonPath("$.data.totalRecommended").value(3))
                 .andExpect(jsonPath("$.data.results[0].jobId").value(nullDeadline.getId()))
-                .andExpect(jsonPath("$.data.results[0].score").value(0.675))
-                .andExpect(jsonPath("$.data.results[0].rankingScore").value(0.675))
-                .andExpect(jsonPath("$.data.results[0].overallScore").value(0.675))
+                .andExpect(jsonPath("$.data.results[0].score").value(0.75))
+                .andExpect(jsonPath("$.data.results[0].rankingScore").value(0.75))
+                .andExpect(jsonPath("$.data.results[0].overallScore").value(0.75))
                 .andExpect(jsonPath("$.data.results[0].textScore").value(0.5))
                 .andExpect(jsonPath("$.data.results[0].skillScore").value(1.0))
                 .andExpect(jsonPath("$.data.results[0].rankingTier").value("PRIMARY"))
@@ -519,14 +519,14 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
         RecommendationRun run = recommendationRunRepository.findAll().getFirst();
         assertThat(run.getStatus()).isEqualTo(RecommendationRunStatus.SUCCESS);
         assertThat(run.getAlgorithm()).isEqualTo("tfidf-cosine-hybrid");
-        assertThat(run.getAlgorithmVersion()).isEqualTo("english-global-idf-recommendation-v1");
+        assertThat(run.getAlgorithmVersion()).isEqualTo("english-global-idf-recommendation-v2");
         assertThat(run.getTotalJobsScanned()).isEqualTo(3);
         assertThat(run.getFinishedAt()).isNotNull();
         List<RecommendationResult> persistedResults = recommendationResultRepository
                 .findByRunIdOrderByRankPositionAsc(run.getId());
         assertThat(persistedResults).hasSize(3);
-        assertThat(persistedResults.getFirst().getScore()).isEqualByComparingTo("0.67500");
-        assertThat(persistedResults.getFirst().getOverallScore()).isEqualByComparingTo("0.67500");
+        assertThat(persistedResults.getFirst().getScore()).isEqualByComparingTo("0.75000");
+        assertThat(persistedResults.getFirst().getOverallScore()).isEqualByComparingTo("0.75000");
         assertThat(persistedResults.getFirst().getTextScore()).isEqualByComparingTo("0.50000");
         assertThat(persistedResults.getFirst().getSkillScore()).isEqualByComparingTo("1.00000");
         assertThat(persistedResults.getFirst().getMatchedKeywords()).containsExactly("java");
@@ -608,7 +608,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                     {
                       "requestId": "%s",
                       "algorithm": "tfidf-cosine-hybrid",
-                      "algorithmVersion": "english-global-idf-recommendation-v1",
+                      "algorithmVersion": "english-global-idf-recommendation-v2",
                       "results": [
                         {
                           "jobId": %d,
@@ -673,7 +673,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                     {
                       "requestId": "%s",
                       "algorithm": "tfidf-cosine-hybrid",
-                      "algorithmVersion": "english-global-idf-recommendation-v1",
+                      "algorithmVersion": "english-global-idf-recommendation-v2",
                       "results": [
                         {
                           "jobId": %d,
@@ -736,7 +736,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                     {
                       "requestId": "%s",
                       "algorithm": "tfidf-cosine-hybrid",
-                      "algorithmVersion": "english-global-idf-recommendation-v1",
+                      "algorithmVersion": "english-global-idf-recommendation-v2",
                       "results": [
                         {
                           "jobId": %d,
@@ -797,7 +797,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"))
                 .andExpect(jsonPath("$.data.algorithm").value("tfidf-cosine-hybrid"))
-                .andExpect(jsonPath("$.data.algorithmVersion").value("english-global-idf-recommendation-v1"))
+                .andExpect(jsonPath("$.data.algorithmVersion").value("english-global-idf-recommendation-v2"))
                 .andExpect(jsonPath("$.data.totalJobsScanned").value(0))
                 .andExpect(jsonPath("$.data.totalRecommended").value(0))
                 .andExpect(jsonPath("$.data.results.length()").value(0));
@@ -805,7 +805,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
         RecommendationRun emptyRun = recommendationRunRepository.findAll().getFirst();
         assertThat(emptyRun.getStatus()).isEqualTo(RecommendationRunStatus.SUCCESS);
         assertThat(emptyRun.getAlgorithm()).isEqualTo("tfidf-cosine-hybrid");
-        assertThat(emptyRun.getAlgorithmVersion()).isEqualTo("english-global-idf-recommendation-v1");
+        assertThat(emptyRun.getAlgorithmVersion()).isEqualTo("english-global-idf-recommendation-v2");
         assertThat(emptyRun.getTotalJobsScanned()).isZero();
         assertThat(emptyRun.getFinishedAt()).isNotNull();
         assertThat(emptyRun.getErrorMessage()).isNull();
@@ -1053,8 +1053,8 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
             BigDecimal textScore = new BigDecimal("0.50000000");
             BigDecimal overallScore = jobSkills.isEmpty()
                     ? textScore
-                    : textScore.multiply(new BigDecimal("0.65"))
-                            .add(skillScore.multiply(new BigDecimal("0.35")))
+                    : textScore.multiply(new BigDecimal("0.50"))
+                            .add(skillScore.multiply(new BigDecimal("0.50")))
                             .setScale(8, java.math.RoundingMode.HALF_UP);
             results.add("""
                     {
@@ -1083,7 +1083,7 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                 {
                   "requestId": "%s",
                   "algorithm": "tfidf-cosine-hybrid",
-                  "algorithmVersion": "english-global-idf-recommendation-v1",
+                  "algorithmVersion": "english-global-idf-recommendation-v2",
                   "results": [%s]
                 }
                 """.formatted(request.get("requestId").asText(), String.join(",", results)));

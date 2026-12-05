@@ -35,7 +35,7 @@ function validateScores(results, company = false, skillsByJob = new Map()) {
       expect(r.overallScore).toBe(r.rankingScore);
       const count = company ? job(2).skillNames.length : skillsByJob.get(r.jobId);
       expect(count).toBeDefined();
-      const expected = count ? 0.65 * r.textScore + 0.35 * r.skillScore : r.textScore;
+      const expected = count ? 0.50 * r.textScore + 0.50 * r.skillScore : r.textScore;
       expect(Math.abs(r.rankingScore - expected)).toBeLessThan(0.0001);
       if (!count) expect(r.skillScore).toBe(0);
     } else {

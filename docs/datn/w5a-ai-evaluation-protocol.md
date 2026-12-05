@@ -111,7 +111,7 @@ IDCG lấy grades của **tất cả Job đã chấm**, sắp lý tưởng giả
 | Chỉ label1 ở secondary threshold2 | Binary R/F1 có thể0 nhưng graded NDCG vẫn dương; pilot này **không chạy threshold2**, nhắc để không hiểu sai quy ước |
 | Unjudged/missing/duplicate/unknown pair hoặc invalid ranks | Fail validation; không mặc định label0, không tạo partial academic results |
 
-`rankingScore` không phải Precision/Recall/F1, probability, model confidence hoặc “độ chính xác”. PRIMARY hybrid0.65/0.35 và FALLBACK skill-only không cùng calibrated overall scale; giữ tier order khi evaluate. Một FALLBACK skillScore1 không có nghĩa recommendation quality100%. Các định nghĩa triển khai là [metrics.py](../../ai-service/evaluation/metrics.py); tham khảo nền tảng IR [Manning, Raghavan & Schütze, chương Evaluation](https://nlp.stanford.edu/IR-book/pdf/08eval.pdf). Công thức/quy ước cụ thể của study được đối chiếu code, không quy mọi biến thể short-list/gain cho tài liệu tham khảo.
+`rankingScore` không phải Precision/Recall/F1, probability, model confidence hoặc “độ chính xác”. PRIMARY hybrid0.50/0.50 và FALLBACK skill-only không cùng calibrated overall scale; giữ tier order khi evaluate. Một FALLBACK skillScore1 không có nghĩa recommendation quality100%. Các định nghĩa triển khai là [metrics.py](../../ai-service/evaluation/metrics.py); tham khảo nền tảng IR [Manning, Raghavan & Schütze, chương Evaluation](https://nlp.stanford.edu/IR-book/pdf/08eval.pdf). Công thức/quy ước cụ thể của study được đối chiếu code, không quy mọi biến thể short-list/gain cho tài liệu tham khảo.
 
 ## 8. Provenance và gates trước final metrics
 

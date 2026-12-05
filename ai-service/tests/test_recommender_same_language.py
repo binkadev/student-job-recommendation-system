@@ -130,10 +130,10 @@ def test_hybrid_formula_uses_unrounded_component_values_and_round_half_up(
             tfidf_artifact=tfidf_artifact,
         )[0]
 
-    # 0.65 * 0.4 + 0.35 * (1/3) = 0.26 + 0.116666666... = 0.37666667
+    # 0.50 * 0.4 + 0.50 * (1/3) = 0.20 + 0.166666666... = 0.36666667
     assert result.text_score == Decimal("0.40000000")
     assert result.skill_score == Decimal("0.33333333")
-    assert result.score == Decimal("0.37666667")
+    assert result.score == Decimal("0.36666667")
     assert result.full_matched_skills == ("java",)
     assert result.full_missing_skills == ("docker", "git")
 
@@ -156,7 +156,7 @@ def test_oov_and_empty_text_return_zero_text_score_safely(
     by_id = {item.job_id: item for item in results}
     assert by_id[1].text_score == Decimal("0.00000000")
     assert by_id[1].skill_score == Decimal("1.00000000")
-    assert by_id[1].score == Decimal("0.35000000")
+    assert by_id[1].score == Decimal("0.50000000")
     assert by_id[2].text_score == Decimal("0.00000000")
     assert by_id[2].score == Decimal("0.00000000")
 

@@ -32,8 +32,8 @@ class AiV3WireDtoTest {
     @Test
     void studentResponseDeserializesBigDecimalAndNullableTierSemanticsStrictly() throws Exception {
         AiRecommendationV3Response response = OBJECT_MAPPER.readValue("""
-                {"requestId":"%s","algorithm":"tfidf-cosine-hybrid","algorithmVersion":"english-global-idf-recommendation-v1","results":[
-                  {"jobId":1,"rankingTier":"PRIMARY","rankingScore":0.70000000,"overallScore":0.70000000,"textScore":0.65000000,"skillScore":0.80000000,"scoringStrategy":"SAME_LANGUAGE_HYBRID","matchedSkills":["java"],"missingSkills":[],"reason":"reason"},
+                {"requestId":"%s","algorithm":"tfidf-cosine-hybrid","algorithmVersion":"english-global-idf-recommendation-v2","results":[
+                  {"jobId":1,"rankingTier":"PRIMARY","rankingScore":0.70000000,"overallScore":0.70000000,"textScore":0.60000000,"skillScore":0.80000000,"scoringStrategy":"SAME_LANGUAGE_HYBRID","matchedSkills":["java"],"missingSkills":[],"reason":"reason"},
                   {"jobId":2,"rankingTier":"FALLBACK","rankingScore":0.50000000,"overallScore":null,"textScore":null,"skillScore":0.50000000,"scoringStrategy":"CROSS_LANGUAGE_SKILL_BASED","matchedSkills":[],"missingSkills":["java"],"reason":"reason"}]}
                 """.formatted(studentRequest().requestId()), AiRecommendationV3Response.class);
         assertThat(response.results().get(0).rankingScore()).isInstanceOf(BigDecimal.class);
@@ -56,7 +56,7 @@ class AiV3WireDtoTest {
         assertThat(request.toString()).doesNotContain("\"limit\"", "extractedText", "rawText", "profile", "coverLetter");
 
         AiCandidateRankingV3Response response = strictRead("""
-                {"requestId":"%s","algorithm":"tfidf-cosine-hybrid","algorithmVersion":"english-global-idf-candidate-ranking-v1","results":[
+                {"requestId":"%s","algorithm":"tfidf-cosine-hybrid","algorithmVersion":"english-global-idf-candidate-ranking-v2","results":[
                   {"applicationId":1,"cvId":2,"rankingTier":"PRIMARY","rankingScore":0.9,"overallScore":0.9,"textScore":0.8,"skillScore":1.0,"scoringStrategy":"SAME_LANGUAGE_HYBRID","matchedSkills":["java"],"missingSkills":[]},
                   {"applicationId":3,"cvId":4,"rankingTier":"FALLBACK","rankingScore":0.5,"overallScore":null,"textScore":null,"skillScore":0.5,"scoringStrategy":"CROSS_LANGUAGE_SKILL_BASED","matchedSkills":[],"missingSkills":["java"]}]}
                 """.formatted(companyRequest().requestId()), AiCandidateRankingV3Response.class);

@@ -87,7 +87,7 @@ test('W1-A real-browser verification: Saved Searches route/CRUD/Apply Filter + C
     await expect(page.getByText('Đủ điều kiện (Sẵn sàng)')).toBeVisible();
     await expect(page.getByText('bilingual-nlp-v2-skills-v1 (Khớp chuẩn V3)')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Định tuyến chiến lược đối sánh ngôn ngữ V3' })).toBeVisible();
-    await expect(page.getByText('PRIMARY — SAME_LANGUAGE_HYBRID (65% văn bản TF-IDF + 35% kỹ năng)')).toBeVisible();
+    await expect(page.getByText('PRIMARY — SAME_LANGUAGE_HYBRID (50% văn bản TF-IDF + 50% kỹ năng)')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Thống kê dữ liệu trích xuất thực tế' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Nhận xét & Hướng dẫn cải thiện minh bạch' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Nội dung CV đã xử lý, cuộn để đọc' })).toHaveCount(0);

@@ -80,7 +80,7 @@ class RecommendationPersistenceFailureIT extends AbstractPostgresIntegrationTest
                     AiRecommendationV3Response response = new AiRecommendationV3Response(
                             request.requestId(),
                             "tfidf-cosine-hybrid",
-                            "english-global-idf-recommendation-v1",
+                            "english-global-idf-recommendation-v2",
                             List.of(
                                     result(firstJob.getId(), request.jobs().get(0).skills()),
                                     result(secondJob.getId(), request.jobs().get(1).skills())
@@ -125,8 +125,8 @@ class RecommendationPersistenceFailureIT extends AbstractPostgresIntegrationTest
                         .divide(java.math.BigDecimal.valueOf(jobSkills.size()), 8, java.math.RoundingMode.HALF_UP);
         java.math.BigDecimal textScore = new java.math.BigDecimal("0.33333333");
         java.math.BigDecimal overallScore = jobSkills.isEmpty() ? textScore
-                : textScore.multiply(new java.math.BigDecimal("0.65"))
-                        .add(skillScore.multiply(new java.math.BigDecimal("0.35")))
+                : textScore.multiply(new java.math.BigDecimal("0.50"))
+                        .add(skillScore.multiply(new java.math.BigDecimal("0.50")))
                         .setScale(8, java.math.RoundingMode.HALF_UP);
         return new AiRecommendationV3Response.Result(
                 jobId,

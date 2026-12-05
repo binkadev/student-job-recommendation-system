@@ -56,8 +56,8 @@ class CandidateRankingGenerationServiceV3Test {
     @Test
     void nonEmptyV3CorpusCallsOnlyV3ThenPersistsValidatedSuccess() {
         CandidateRankingV3GenerationContext context = context(false);
-        AiCandidateRankingV3Response response = new AiCandidateRankingV3Response(context.requestId(), "tfidf-cosine-hybrid", "english-global-idf-candidate-ranking-v1", List.of());
-        ValidatedCandidateRankingV3Response validated = new ValidatedCandidateRankingV3Response("tfidf-cosine-hybrid", "english-global-idf-candidate-ranking-v1", List.of());
+        AiCandidateRankingV3Response response = new AiCandidateRankingV3Response(context.requestId(), "tfidf-cosine-hybrid", "english-global-idf-candidate-ranking-v2", List.of());
+        ValidatedCandidateRankingV3Response validated = new ValidatedCandidateRankingV3Response("tfidf-cosine-hybrid", "english-global-idf-candidate-ranking-v2", List.of());
         when(transactions.createProcessingRunV3(COMPANY, JOB, THRESHOLD, 2, 3)).thenReturn(context);
         when(client.rankCandidatesV3(context.aiRequest(), "trace-v3")).thenReturn(response);
         when(validator.validate(context.requestId(), THRESHOLD, 2, 3, context.preparationResult(), response)).thenReturn(validated);
@@ -81,7 +81,7 @@ class CandidateRankingGenerationServiceV3Test {
         verifyNoInteractions(client, validator);
         ArgumentCaptor<ValidatedCandidateRankingV3Response> result = ArgumentCaptor.forClass(ValidatedCandidateRankingV3Response.class);
         verify(transactions).completeSuccessV3(org.mockito.ArgumentMatchers.eq(RUN), org.mockito.ArgumentMatchers.eq(COMPANY), org.mockito.ArgumentMatchers.eq(JOB), result.capture());
-        assertThat(result.getValue().algorithmVersion()).isEqualTo("english-global-idf-candidate-ranking-v1");
+        assertThat(result.getValue().algorithmVersion()).isEqualTo("english-global-idf-candidate-ranking-v2");
         assertThat(result.getValue().results()).isEmpty();
     }
 
@@ -92,7 +92,7 @@ class CandidateRankingGenerationServiceV3Test {
         assertFailure(new AiCandidateRankingCapacityException(), ErrorCode.CANDIDATE_RANKING_CAPACITY_EXCEEDED);
         CandidateRankingV3GenerationContext context = context(false);
         when(transactions.createProcessingRunV3(COMPANY, JOB, THRESHOLD, 2, 3)).thenReturn(context);
-        when(client.rankCandidatesV3(any(), anyString())).thenReturn(new AiCandidateRankingV3Response(context.requestId(), "tfidf-cosine-hybrid", "english-global-idf-candidate-ranking-v1", List.of()));
+        when(client.rankCandidatesV3(any(), anyString())).thenReturn(new AiCandidateRankingV3Response(context.requestId(), "tfidf-cosine-hybrid", "english-global-idf-candidate-ranking-v2", List.of()));
         when(validator.validate(any(), any(), anyInt(), anyInt(), any(), any())).thenThrow(new AppException(ErrorCode.AI_SERVICE_INVALID_RESPONSE));
         assertPublicFailure(ErrorCode.AI_SERVICE_INVALID_RESPONSE);
         verify(transactions, never()).completeSuccessV3(any(), any(), any(), any());

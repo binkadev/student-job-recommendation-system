@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getScorePresentation } from "../../shared/ranking/rankingScoreTypes";
+import { getEmpiricalMatchBand, getScorePresentation } from "../../shared/ranking/rankingScoreTypes";
 import { getCvReadiness, mapRecommendationScoreFields } from "./recommendedJobsService";
 
 describe("student recommendation V3 contract", () => {
@@ -26,7 +26,31 @@ describe("student recommendation V3 contract", () => {
       extractedText: null,
       languageCode: "vi",
       languageConfidence: 0.92,
-      processingVersion: "english-spacy-v1-skills-v1",
+      processingVersion: "english-spacy-v2-skills-v1",
     })).toEqual({ status: "READY", ready: true, reason: null });
+  });
+
+  it("maps empirical match bands across PRIMARY thresholds, FALLBACK, and legacy rows", () => {
+    expect(getEmpiricalMatchBand({ rankingTier: "PRIMARY", overallScore: 0.52, skillScore: 0.8 })).toEqual({
+      label: "Rất phù hợp",
+      tone: "success",
+    });
+    expect(getEmpiricalMatchBand({ rankingTier: "PRIMARY", overallScore: 0.35, skillScore: 0.5 })).toEqual({
+      label: "Phù hợp khá",
+      tone: "success",
+    });
+    expect(getEmpiricalMatchBand({ rankingTier: "PRIMARY", overallScore: 0.22, skillScore: 0.3 })).toEqual({
+      label: "Phù hợp tiềm năng",
+      tone: "neutral",
+    });
+    expect(getEmpiricalMatchBand({ rankingTier: "PRIMARY", overallScore: 0.12, skillScore: 0.1 })).toEqual({
+      label: "Khớp cơ bản",
+      tone: "warning",
+    });
+    expect(getEmpiricalMatchBand({ rankingTier: "FALLBACK", overallScore: null, skillScore: 0.95 })).toEqual({
+      label: "Đối sánh kỹ năng",
+      tone: "warning",
+    });
+    expect(getEmpiricalMatchBand({ rankingTier: null, overallScore: null, skillScore: 0.75 })).toBeNull();
   });
 });

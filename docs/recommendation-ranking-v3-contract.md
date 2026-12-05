@@ -13,9 +13,9 @@ This contract does not replace CV parsing. The existing CV analysis pipeline and
 
 ## 2. Locked invariants
 
-- Algorithm name remains `tfidf-cosine-hybrid`.
-- CV processing version remains `bilingual-nlp-v2-skills-v1` unless preprocessing itself changes in a separate migration.
-- Same-language hybrid weight remains `0.65 * textScore + 0.35 * skillScore` when Job skills exist.
+- Algorithm name remains `tfidf-cosine-hybrid` (`english-global-idf-recommendation-v2` and `english-global-idf-candidate-ranking-v2`).
+- CV processing version is `english-spacy-v2-skills-v1` unless preprocessing itself changes in a separate migration.
+- Same-language hybrid weight is `0.50 * textScore + 0.50 * skillScore` when Job skills exist.
 - Same-language with no declared canonical Job skills uses `overallScore = textScore`, `skillScore = 0`.
 - `PRIMARY` means `SAME_LANGUAGE_HYBRID`.
 - `FALLBACK` means `CROSS_LANGUAGE_SKILL_BASED`.
@@ -49,7 +49,7 @@ With declared canonical Job skills:
 
 ```text
 skillScore = matchedJobSkillCount / totalJobSkillCount
-overallScore = 0.65 * textScore + 0.35 * skillScore
+overallScore = 0.50 * textScore + 0.50 * skillScore
 rankingScore = overallScore
 rankingTier = PRIMARY
 scoringStrategy = SAME_LANGUAGE_HYBRID
@@ -209,8 +209,8 @@ PRIMARY:
 {
   "jobId": 10,
   "rankingTier": "PRIMARY",
-  "rankingScore": 0.8235,
-  "overallScore": 0.8235,
+  "rankingScore": 0.865,
+  "overallScore": 0.865,
   "textScore": 0.73,
   "skillScore": 1.0,
   "scoringStrategy": "SAME_LANGUAGE_HYBRID",
@@ -386,7 +386,7 @@ Backend recomputes the expected hybrid formula from returned `textScore` and val
 If Job skills exist:
 
 ```text
-expectedOverall = 0.65 * textScore + 0.35 * skillScore
+expectedOverall = 0.50 * textScore + 0.50 * skillScore
 ```
 
 If Job skills do not exist:

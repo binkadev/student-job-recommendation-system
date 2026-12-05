@@ -75,7 +75,7 @@ class CandidateRankingTransactionServiceV3Test {
         when(f.corpus.prepareV3(COMPANY, JOB)).thenReturn(preparation);
         CvFile cv = CvFile.builder().id(CV).build(); CvFile cvTwo = CvFile.builder().id(CV_TWO).build();
         when(f.applications.findCandidateRankingApplicationsByIdIn(java.util.Set.of(APPLICATION, APPLICATION_TWO))).thenReturn(List.of(JobApplication.builder().id(APPLICATION).job(job()).cvFile(cv).build(), JobApplication.builder().id(APPLICATION_TWO).job(job()).cvFile(cvTwo).build()));
-        ValidatedCandidateRankingV3Response response = new ValidatedCandidateRankingV3Response("tfidf-cosine-hybrid", "english-global-idf-candidate-ranking-v1", List.of(
+        ValidatedCandidateRankingV3Response response = new ValidatedCandidateRankingV3Response("tfidf-cosine-hybrid", "english-global-idf-candidate-ranking-v2", List.of(
                 result(APPLICATION, CV, RecommendationRankingTier.PRIMARY, RecommendationScoringStrategy.SAME_LANGUAGE_HYBRID, new BigDecimal("0.70"), new BigDecimal("0.70"), new BigDecimal("0.80"), 1, 1),
                 result(APPLICATION_TWO, CV_TWO, RecommendationRankingTier.FALLBACK, RecommendationScoringStrategy.CROSS_LANGUAGE_SKILL_BASED, new BigDecimal("0.50"), null, null, 2, 1)
         ));
@@ -90,7 +90,7 @@ class CandidateRankingTransactionServiceV3Test {
         assertThat(persisted.getValue().get(1).getTextScore()).isNull();
         assertThat(persisted.getValue()).extracting(CandidateRankingResult::getTierRankPosition).containsExactly(1, 1);
         assertThat(run.getStatus()).isEqualTo(RecommendationRunStatus.SUCCESS);
-        assertThat(run.getAlgorithmVersion()).isEqualTo("english-global-idf-candidate-ranking-v1");
+        assertThat(run.getAlgorithmVersion()).isEqualTo("english-global-idf-candidate-ranking-v2");
 
         Fixture drift = fixture(); CandidateRankingRun stale = CandidateRankingRun.builder().id(RUN).job(job()).status(RecommendationRunStatus.PROCESSING).inputFingerprint(preparation.inputFingerprint()).build();
         when(drift.runs.findByIdForUpdate(RUN)).thenReturn(Optional.of(stale));

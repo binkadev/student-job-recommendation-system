@@ -76,7 +76,7 @@ interface CvAnalysisResponse {
   updatedAt?: string | null;
 }
 
-const V3_PROCESSING_VERSION = "english-spacy-v1-skills-v1";
+const V3_PROCESSING_VERSION = "english-spacy-v2-skills-v1";
 const V3_SAME_LANGUAGE_CONFIDENCE_FLOOR = 0.65;
 
 export function CandidateCvsPage({ mode = "list" }: CandidateCvsPageProps) {
@@ -946,7 +946,7 @@ function CvReviewView({
                   !analysisReady
                     ? "Chưa xác định (CV chưa READY)"
                     : meetsSameLanguageConfidence
-                      ? "PRIMARY — SAME_LANGUAGE_HYBRID (65% văn bản TF-IDF + 35% kỹ năng)"
+                      ? "PRIMARY — SAME_LANGUAGE_HYBRID (50% văn bản TF-IDF + 50% kỹ năng)"
                       : "FALLBACK — CROSS_LANGUAGE_SKILL_BASED (100% theo kỹ năng chuẩn hóa)"
                 }
               />
@@ -1192,7 +1192,7 @@ function buildDeterministicReviewObservations(params: {
 
   if (params.meetsSameLanguageConfidence) {
     items.push(
-      `Ngôn ngữ CV (${formatLanguageCode(params.languageCode)}, độ tin cậy ${formatLanguageConfidence(params.languageConfidence)}) đạt ngưỡng ≥ 65.0%, đủ điều kiện đối sánh kết hợp văn bản TF-IDF (65%) và kỹ năng (35%) với các tin tuyển dụng cùng ngôn ngữ.`,
+      `Ngôn ngữ CV (${formatLanguageCode(params.languageCode)}, độ tin cậy ${formatLanguageConfidence(params.languageConfidence)}) đạt ngưỡng ≥ 65.0%, đủ điều kiện đối sánh kết hợp văn bản TF-IDF (50%) và kỹ năng (50%) với các tin tuyển dụng cùng ngôn ngữ.`,
     );
   } else {
     items.push(
@@ -1201,7 +1201,7 @@ function buildDeterministicReviewObservations(params: {
   }
 
   if (params.skillsCount === 0) {
-    items.push("Chưa ghi nhận được kỹ năng chuẩn hóa nào từ văn bản CV. Vì tỷ lệ khớp kỹ năng quyết định 35% điểm ở chế độ cùng ngôn ngữ (PRIMARY) và 100% ở chế độ khác ngôn ngữ (FALLBACK), bạn nên bổ sung rõ tên các kỹ năng/công nghệ chuyên môn trong file CV và phân tích lại.");
+    items.push("Chưa ghi nhận được kỹ năng chuẩn hóa nào từ văn bản CV. Vì tỷ lệ khớp kỹ năng quyết định 50% điểm ở chế độ cùng ngôn ngữ (PRIMARY) và 100% ở chế độ khác ngôn ngữ (FALLBACK), bạn nên bổ sung rõ tên các kỹ năng/công nghệ chuyên môn trong file CV và phân tích lại.");
   } else {
     items.push(`Đã trích xuất ${params.skillsCount} kỹ năng chuẩn hóa từ CV để phục vụ đối sánh trực tiếp với yêu cầu kỹ năng của tin tuyển dụng.`);
   }

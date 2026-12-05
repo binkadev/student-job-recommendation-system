@@ -1241,13 +1241,13 @@ AI returns no official `rankPosition` or `tierRankPosition`. It applies threshol
 | Language routing | Both en/vi, same language, both confidence >=0.65 | All other pairs, including mixed/unknown/low-confidence |
 | `textScore` | Non-null cosine [0,1] | Explicit null |
 | `skillScore` | Matched canonical Job skills / all canonical Job skills; 0 with no Job skills | Same coverage formula; 0 with no Job skills |
-| `overallScore` | 0.65 * textScore + 0.35 * skillScore with Job skills; textScore alone without Job skills | Explicit null |
+| `overallScore` | 0.50 * textScore + 0.50 * skillScore with Job skills; textScore alone without Job skills | Explicit null |
 | `rankingScore` | overallScore | skillScore |
 | Public `score` | Deprecated alias of rankingScore | Deprecated alias of rankingScore, not overall fit |
 
 Include iff rankingScore >= threshold; threshold=0 can retain zero-score results within the limit. PRIMARY and FALLBACK scores are not one calibrated overall-fit scale. FALLBACK 1.0 means coverage of declared canonical Job skills only.
 
-Backend rejects the whole response on requestId/version mismatch, extra/unknown wire fields, non-corpus or duplicate Job ids, excess result count, invalid scores, below-threshold results, invalid tier/strategy/nullability, bad formulas or skill evidence. Expected metadata is exactly `tfidf-cosine-hybrid` / `bilingual-recommendation-v3`. Scores must be finite [0,1] with at most eight decimal places. Threshold and official ordering use raw BigDecimal values before HALF_UP rounding to five decimals for NUMERIC(8,5) persistence. Consequently rounded public scores can tie despite distinct raw scores, and a rounded hybrid formula can differ slightly from recomputation on rounded components.
+Backend rejects the whole response on requestId/version mismatch, extra/unknown wire fields, non-corpus or duplicate Job ids, excess result count, invalid scores, below-threshold results, invalid tier/strategy/nullability, bad formulas or skill evidence. Expected metadata is exactly `tfidf-cosine-hybrid` / `english-global-idf-recommendation-v2`. Scores must be finite [0,1] with at most eight decimal places. Threshold and official ordering use raw BigDecimal values before HALF_UP rounding to five decimals for NUMERIC(8,5) persistence. Consequently rounded public scores can tie despite distinct raw scores, and a rounded hybrid formula can differ slightly from recomputation on rounded components.
 
 Matched/missing lists must be canonical, sorted, unique, non-null, bounded (<=100 values, each <=150 characters), and equal to the CV/Job intersection and Job-minus-CV skills respectively. Backend recomputes skill coverage and the PRIMARY formula (eight-decimal formula allowance 0.00000001). V3 reason must be nonblank, <=2000 characters, and is stripped before storage. These checks are implemented, not deferred TODOs.
 
@@ -1259,7 +1259,7 @@ Successful `200` response uses message `Recommendations generated successfully`.
   "cvId": 12,
   "sourceType": "CV",
   "algorithm": "tfidf-cosine-hybrid",
-  "algorithmVersion": "bilingual-recommendation-v3",
+  "algorithmVersion": "english-global-idf-recommendation-v2",
   "totalJobsScanned": 1,
   "status": "SUCCESS",
   "totalRecommended": 1,
@@ -1276,9 +1276,9 @@ Successful `200` response uses message `Recommendations generated successfully`.
       "rankPosition": 1,
       "tierRankPosition": 1,
       "rankingTier": "PRIMARY",
-      "rankingScore": 0.87,
-      "overallScore": 0.87,
-      "score": 0.87,
+      "rankingScore": 0.9,
+      "overallScore": 0.9,
+      "score": 0.9,
       "textScore": 0.8,
       "skillScore": 1.0,
       "scoringStrategy": "SAME_LANGUAGE_HYBRID",

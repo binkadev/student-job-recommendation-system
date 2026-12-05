@@ -28,6 +28,7 @@ describe("CandidateRankingTable", () => {
 
     expect(screen.getByText("#7")).toBeInTheDocument();
     expect(screen.getByText("61%")).toBeInTheDocument();
+    expect(screen.getByText("Rất phù hợp")).toBeInTheDocument();
     expect(screen.getByText(/Điểm nội dung:/)).toBeInTheDocument();
     expect(screen.getByText(/Không áp dụng/)).toBeInTheDocument();
     expect(screen.getByText(/Điểm kỹ năng:/)).toBeInTheDocument();
@@ -105,5 +106,6 @@ describe("candidate ranking summary, history, and analysis", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("React");
     expect(screen.getByRole("dialog")).toHaveTextContent("Kubernetes");
     expect(screen.getByRole("dialog")).toHaveTextContent("Ứng viên phù hợp 2/4 kỹ năng");
+    expect(screen.getByRole("dialog")).toHaveTextContent("50% độ tương đồng từ vựng TF-IDF");
   });
 });

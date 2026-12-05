@@ -27,8 +27,10 @@ skillScore = số kỹ năng Job có trong CV / tổng số kỹ năng canonical
 Với cặp cùng ngôn ngữ và Job có skill:
 
 ```text
-score = 0.65 * textScore + 0.35 * skillScore
+score = 0.50 * textScore + 0.50 * skillScore
 ```
+
+Trọng số cân bằng `0.50 / 0.50` phản ánh đặc tính toán học của không gian từ vựng thưa Global-IDF (trên văn bản CV và JD dài thực tế, cosine similarity L2-normalized hợp lệ thường đạt khoảng `0.15–0.35`), giúp cân bằng bằng chứng ngữ cảnh từ vựng với mức độ đáp ứng kỹ năng chuẩn hóa mà không để các JD quá ngắn lấn át các hồ sơ khớp sâu nhiều kỹ năng.
 
 Nếu Job cùng ngôn ngữ nhưng không khai báo skill, `score = textScore`. Với cặp
 khác ngôn ngữ, mixed, unknown hoặc confidence thấp, `textScore = null` và

@@ -1,212 +1,319 @@
-"""Focused HTTP contract tests for POST /internal/recommendations."""
+"""Strict contract tests for Company Candidate Ranking V3."""
 
-import logging
-import os
+from copy import deepcopy
+from decimal import Decimal
+from uuid import UUID
 
-from fastapi.testclient import TestClient
+import pytest
+from pydantic import ValidationError
 
-import api.router as router_module
-import main
 from core.constants import (
     ALGORITHM,
+    CANDIDATE_RANKING_ALGORITHM_VERSION,
     PROCESSING_VERSION,
-    RECOMMENDATION_ALGORITHM_VERSION,
 )
-from core.request_context import REQUEST_ID_HEADER
-from schemas.recommendation import RecommendationResponse
+from schemas.candidate_ranking import (
+    CandidateRankingRequest,
+    CandidateRankingResponse,
+    CandidateRankingResult,
+)
 
 
-BUSINESS_REQUEST_ID = "f8dd2777-3457-4515-8829-a63599e74775"
-TRANSPORT_REQUEST_ID = "transport-recommendation-request-id"
-UNAUTHORIZED_BODY = {
-    "errorCode": "UNAUTHORIZED",
-    "message": "Unauthorized internal request.",
-}
-VALIDATION_BODY = {
-    "errorCode": "VALIDATION_ERROR",
-    "message": "Request validation failed.",
-}
-INTERNAL_BODY = {
-    "errorCode": "INTERNAL_ERROR",
-    "message": "Internal service error.",
-}
+REQUEST_ID = "f8dd2777-3457-4515-8829-a63599e74775"
 
 
-def _payload() -> dict:
+def valid_request() -> dict:
     return {
-        "requestId": BUSINESS_REQUEST_ID,
-        "cv": {
-            "id": 55,
-            "processedText": "software engineer java spring_boot",
+        "requestId": REQUEST_ID,
+        "job": {
+            "id": 10,
+            "text": "TITLE:\nBackend Intern\nDESCRIPTION:\nBuild software services.",
             "skills": ["java", "spring boot"],
-            "languageCode": "en",
-            "languageConfidence": 1.0,
-            "processingVersion": PROCESSING_VERSION,
         },
-        "jobs": [
+        "candidates": [
             {
-                "id": 10,
-                "text": (
-                    "TITLE:\nBackend Developer\n"
-                    "DESCRIPTION:\nBuild reliable software services for users.\n"
-                    "REQUIREMENTS:\nCandidates have development experience and knowledge.\n"
-                    "SKILLS:\nJava Spring Boot"
-                ),
+                "applicationId": 300,
+                "cvId": 55,
+                "processedText": "java spring_boot rest_api",
                 "skills": ["java", "spring boot"],
+                "languageCode": "en",
+                "languageConfidence": 0.9821,
+                "processingVersion": PROCESSING_VERSION,
             }
         ],
-        "threshold": 0,
-        "limit": 20,
+        "threshold": 0.1,
+        "primaryLimit": 20,
+        "fallbackLimit": 20,
     }
 
 
-def _headers() -> dict[str, str]:
+def primary_result() -> dict:
     return {
-        "X-Internal-Api-Key": os.environ["AI_INTERNAL_API_KEY"],
-        REQUEST_ID_HEADER: TRANSPORT_REQUEST_ID,
+        "applicationId": 300,
+        "cvId": 55,
+        "rankingTier": "PRIMARY",
+        "rankingScore": 0.75,
+        "overallScore": 0.75,
+        "textScore": 0.65,
+        "skillScore": 0.85,
+        "scoringStrategy": "SAME_LANGUAGE_HYBRID",
+        "matchedSkills": ["java"],
+        "missingSkills": ["spring boot"],
     }
 
 
-def _response(request) -> RecommendationResponse:
-    return RecommendationResponse.model_validate(
+def fallback_result() -> dict:
+    return {
+        "applicationId": 301,
+        "cvId": 56,
+        "rankingTier": "FALLBACK",
+        "rankingScore": 1.0,
+        "overallScore": None,
+        "textScore": None,
+        "skillScore": 1.0,
+        "scoringStrategy": "CROSS_LANGUAGE_SKILL_BASED",
+        "matchedSkills": ["java"],
+        "missingSkills": [],
+    }
+
+
+def test_valid_request_is_strict_and_preserves_processed_text_verbatim() -> None:
+    payload = valid_request()
+    payload["candidates"][0]["processedText"] = "  java spring_boot  \n"
+
+    request = CandidateRankingRequest.model_validate(payload)
+
+    assert request.requestId == UUID(REQUEST_ID)
+    assert request.threshold == Decimal("0.1")
+    assert request.candidates[0].processedText == "  java spring_boot  \n"
+
+
+def test_student_job_skill_bound_does_not_cap_company_candidate_skills() -> None:
+    payload = valid_request()
+    payload["candidates"][0]["skills"] = [
+        f"candidate-skill-{index:03d}" for index in range(101)
+    ]
+
+    request = CandidateRankingRequest.model_validate(payload)
+
+    assert len(request.candidates[0].skills) == 101
+
+
+@pytest.mark.parametrize(
+    ("primary_limit", "fallback_limit"),
+    [(100, 0), (0, 100), (50, 50), (1, 0), (0, 1)],
+)
+def test_valid_independent_limit_boundaries(
+    primary_limit: int,
+    fallback_limit: int,
+) -> None:
+    payload = valid_request()
+    payload["primaryLimit"] = primary_limit
+    payload["fallbackLimit"] = fallback_limit
+    payload["threshold"] = 0
+
+    request = CandidateRankingRequest.model_validate(payload)
+
+    assert request.primaryLimit + request.fallbackLimit in range(1, 101)
+    assert request.threshold == Decimal("0")
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda payload: payload.update({"limit": 20}),
+        lambda payload: payload.update({"unknown": True}),
+        lambda payload: payload["job"].update({"unknown": True}),
+        lambda payload: payload["candidates"][0].update({"rawText": "forbidden"}),
+        lambda payload: payload["candidates"][0].update({"extractedText": "forbidden"}),
+        lambda payload: payload["candidates"][0].update({"name": "forbidden"}),
+        lambda payload: payload["candidates"][0].update({"email": "x@example.com"}),
+        lambda payload: payload["candidates"][0].update({"phone": "forbidden"}),
+        lambda payload: payload["candidates"][0].update({"coverLetter": "forbidden"}),
+        lambda payload: payload["candidates"][0].update({"filePath": "forbidden"}),
+        lambda payload: payload["candidates"][0].update({"fileUrl": "forbidden"}),
+        lambda payload: payload["candidates"][0].update({"studentProfileText": "forbidden"}),
+        lambda payload: payload["candidates"][0].update({"studentSkills": []}),
+    ],
+)
+def test_legacy_unknown_and_candidate_private_fields_are_rejected(mutate) -> None:
+    payload = valid_request()
+    mutate(payload)
+
+    with pytest.raises(ValidationError):
+        CandidateRankingRequest.model_validate(payload)
+
+
+def test_duplicate_application_ids_are_rejected() -> None:
+    payload = valid_request()
+    duplicate = deepcopy(payload["candidates"][0])
+    duplicate["cvId"] = 56
+    payload["candidates"].append(duplicate)
+
+    with pytest.raises(ValidationError):
+        CandidateRankingRequest.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    ("path", "invalid"),
+    [
+        (("job", "id"), True),
+        (("job", "id"), 0),
+        (("candidates", 0, "applicationId"), -1),
+        (("candidates", 0, "applicationId"), "300"),
+        (("candidates", 0, "cvId"), 55.0),
+    ],
+)
+def test_ids_are_strict_positive_integers(path, invalid) -> None:
+    payload = valid_request()
+    target = payload
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = invalid
+
+    with pytest.raises(ValidationError):
+        CandidateRankingRequest.model_validate(payload)
+
+
+@pytest.mark.parametrize("processed_text", ["", " \t\r\n "])
+def test_processed_text_must_be_nonblank(processed_text: str) -> None:
+    payload = valid_request()
+    payload["candidates"][0]["processedText"] = processed_text
+
+    with pytest.raises(ValidationError):
+        CandidateRankingRequest.model_validate(payload)
+
+
+def test_incompatible_processing_version_is_rejected() -> None:
+    payload = valid_request()
+    payload["candidates"][0]["processingVersion"] = "bilingual-nlp-v3"
+
+    with pytest.raises(ValidationError):
+        CandidateRankingRequest.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "confidence",
+    [True, False, -0.000001, 1.000001, "0.9", float("nan"), float("inf")],
+)
+def test_language_confidence_must_be_finite_numeric_and_bounded(confidence) -> None:
+    payload = valid_request()
+    payload["candidates"][0]["languageConfidence"] = confidence
+
+    with pytest.raises(ValidationError):
+        CandidateRankingRequest.model_validate(payload)
+
+
+@pytest.mark.parametrize(
+    "threshold",
+    [True, False, -0.000001, 1.000001, "0.1", float("nan"), float("inf")],
+)
+def test_threshold_must_be_finite_numeric_and_bounded(threshold) -> None:
+    payload = valid_request()
+    payload["threshold"] = threshold
+
+    with pytest.raises(ValidationError):
+        CandidateRankingRequest.model_validate(payload)
+
+
+@pytest.mark.parametrize("field", ["primaryLimit", "fallbackLimit"])
+@pytest.mark.parametrize("invalid", [-1, 101, True, False, 1.0, "20"])
+def test_tier_limits_are_strict_bounded_integers(field: str, invalid) -> None:
+    payload = valid_request()
+    payload[field] = invalid
+
+    with pytest.raises(ValidationError):
+        CandidateRankingRequest.model_validate(payload)
+
+
+@pytest.mark.parametrize("limits", [(0, 0), (100, 1), (1, 100), (60, 60)])
+def test_combined_limit_must_be_between_one_and_one_hundred(limits) -> None:
+    payload = valid_request()
+    payload["primaryLimit"], payload["fallbackLimit"] = limits
+
+    with pytest.raises(ValidationError):
+        CandidateRankingRequest.model_validate(payload)
+
+
+def test_exact_metadata_and_valid_primary_fallback_results() -> None:
+    response = CandidateRankingResponse.model_validate(
         {
-            "requestId": request.requestId,
+            "requestId": REQUEST_ID,
             "algorithm": ALGORITHM,
-            "algorithmVersion": RECOMMENDATION_ALGORITHM_VERSION,
-            "results": [
-                {
-                    "jobId": 10,
-                    "rankingTier": "PRIMARY",
-                    "rankingScore": 0.72,
-                    "overallScore": 0.72,
-                    "textScore": 0.65,
-                    "skillScore": 0.85,
-                    "scoringStrategy": "SAME_LANGUAGE_HYBRID",
-                    "matchedSkills": ["java"],
-                    "missingSkills": ["spring boot"],
-                    "reason": "Same-language evidence was used.",
-                }
-            ],
+            "algorithmVersion": CANDIDATE_RANKING_ALGORITHM_VERSION,
+            "results": [primary_result(), fallback_result()],
         }
     )
 
+    assert response.algorithm == "tfidf-cosine-hybrid"
+    assert response.algorithmVersion == "english-global-idf-candidate-ranking-v2"
 
-def _client() -> TestClient:
-    return TestClient(main.app, raise_server_exceptions=False)
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda result: result.update({"scoringStrategy": "CROSS_LANGUAGE_SKILL_BASED"}),
+        lambda result: result.update({"textScore": None}),
+        lambda result: result.update({"overallScore": None}),
+        lambda result: result.update({"rankingScore": 0.71}),
+    ],
+)
+def test_primary_semantic_invariants_are_enforced(mutate) -> None:
+    result = primary_result()
+    mutate(result)
+
+    with pytest.raises(ValidationError):
+        CandidateRankingResult.model_validate(result)
 
 
-def test_valid_request_calls_recommendation_service_and_returns_exact_contract(
-    monkeypatch,
-) -> None:
-    calls = []
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        lambda result: result.update({"scoringStrategy": "SAME_LANGUAGE_HYBRID"}),
+        lambda result: result.update({"textScore": 0.5}),
+        lambda result: result.update({"overallScore": 1.0}),
+        lambda result: result.update({"rankingScore": 0.5}),
+    ],
+)
+def test_fallback_semantic_invariants_are_enforced(mutate) -> None:
+    result = fallback_result()
+    mutate(result)
 
-    def fake_recommend(request, *, spacy_pipeline, tfidf_artifact, catalog):
-        calls.append((request, catalog))
-        return _response(request)
+    with pytest.raises(ValidationError):
+        CandidateRankingResult.model_validate(result)
 
-    monkeypatch.setattr(router_module, "recommend_students", fake_recommend)
-    response = _client().post(
-        "/internal/recommendations",
-        json=_payload(),
-        headers=_headers(),
-    )
 
-    assert response.status_code == 200
-    assert response.headers[REQUEST_ID_HEADER] == TRANSPORT_REQUEST_ID
-    assert response.json() == {
-        "requestId": BUSINESS_REQUEST_ID,
-        "algorithm": "tfidf-cosine-hybrid",
-        "algorithmVersion": "english-global-idf-recommendation-v1",
-        "results": [
+@pytest.mark.parametrize(
+    "forbidden_field",
+    ["score", "rank", "rankPosition", "tierRankPosition"],
+)
+def test_score_and_rank_fields_are_forbidden(forbidden_field: str) -> None:
+    result = primary_result()
+    result[forbidden_field] = 1
+
+    with pytest.raises(ValidationError):
+        CandidateRankingResult.model_validate(result)
+
+
+def test_duplicate_response_application_ids_are_rejected() -> None:
+    duplicate = primary_result()
+    duplicate["cvId"] = 99
+
+    with pytest.raises(ValidationError):
+        CandidateRankingResponse.model_validate(
             {
-                "jobId": 10,
-                "rankingTier": "PRIMARY",
-                "rankingScore": 0.72,
-                "overallScore": 0.72,
-                "textScore": 0.65,
-                "skillScore": 0.85,
-                "scoringStrategy": "SAME_LANGUAGE_HYBRID",
-                "matchedSkills": ["java"],
-                "missingSkills": ["spring boot"],
-                "reason": "Same-language evidence was used.",
+                "requestId": REQUEST_ID,
+                "algorithm": ALGORITHM,
+                "algorithmVersion": CANDIDATE_RANKING_ALGORITHM_VERSION,
+                "results": [primary_result(), duplicate],
             }
-        ],
-    }
-    assert len(calls) == 1
-    assert calls[0][0].cv.processedText == _payload()["cv"]["processedText"]
-    rendered = response.json()["results"][0]
-    for forbidden in ("score", "rank", "rankPosition", "tierRankPosition"):
-        assert forbidden not in rendered
+        )
 
 
-def test_missing_authentication_is_rejected() -> None:
-    response = _client().post(
-        "/internal/recommendations",
-        json=_payload(),
-    )
+def test_result_scores_reject_more_than_eight_decimal_places() -> None:
+    result = primary_result()
+    result["rankingScore"] = 0.123456789
+    result["overallScore"] = 0.123456789
 
-    assert response.status_code == 401
-    assert response.json() == UNAUTHORIZED_BODY
-
-
-def test_validation_errors_are_sanitized(monkeypatch) -> None:
-    calls = []
-    monkeypatch.setattr(
-        router_module,
-        "recommend_students",
-        lambda *args, **kwargs: calls.append((args, kwargs)),
-    )
-    malformed = _client().post(
-        "/internal/recommendations",
-        content=b'{"requestId":',
-        headers={**_headers(), "content-type": "application/json"},
-    )
-    payload = _payload()
-    payload["cv"]["rawText"] = "sensitive forbidden text"
-    unknown = _client().post(
-        "/internal/recommendations",
-        json=payload,
-        headers=_headers(),
-    )
-
-    for response in (malformed, unknown):
-        assert response.status_code == 422
-        assert response.json() == VALIDATION_BODY
-        assert "detail" not in response.json()
-        assert "sensitive" not in response.text
-    assert calls == []
-
-
-def test_unexpected_failure_is_sanitized_and_not_logged(
-    monkeypatch,
-    caplog,
-) -> None:
-    secret = "sensitive persisted CV and sklearn traceback"
-
-    def fail(*_args, **_kwargs):
-        raise RuntimeError(secret)
-
-    monkeypatch.setattr(router_module, "recommend_students", fail)
-    caplog.set_level(logging.INFO, logger="ai_service.request")
-    response = _client().post(
-        "/internal/recommendations",
-        json=_payload(),
-        headers=_headers(),
-    )
-
-    assert response.status_code == 500
-    assert response.json() == INTERNAL_BODY
-    assert secret not in response.text
-    assert secret not in " ".join(record.getMessage() for record in caplog.records)
-
-
-def test_openapi_exposes_unified_recommendation_operation() -> None:
-    document = _client().get("/openapi.json").json()
-    paths = document["paths"]
-    operation = paths["/internal/recommendations"]["post"]
-    request_schema = operation["requestBody"]["content"]["application/json"]["schema"]
-
-    assert "/internal/candidate-rankings" in paths
-    assert "/internal/cv/parse" in paths
-    assert set(request_schema) >= {"$ref"}
-    assert set(operation["responses"]) >= {"200", "401", "422", "500"}
+    with pytest.raises(ValidationError):
+        CandidateRankingResult.model_validate(result)

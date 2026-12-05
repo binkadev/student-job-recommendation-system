@@ -124,7 +124,7 @@ function Assert-Score {
 function Assert-Run {
     param([object]$Run, [long]$CvId, [long[]]$ExpectedJobIds)
     Assert-Condition ($Run.status -eq 'SUCCESS' -and $Run.sourceType -eq 'CV' -and [long]$Run.cvId -eq $CvId) 'Run must use the uploaded CV and finish SUCCESS.'
-    Assert-Condition ($Run.algorithm -eq 'tfidf-cosine-hybrid' -and $Run.algorithmVersion -eq 'english-global-idf-recommendation-v1') 'Algorithm metadata required.'
+    Assert-Condition ($Run.algorithm -eq 'tfidf-cosine-hybrid' -and $Run.algorithmVersion -eq 'english-global-idf-recommendation-v2') 'Algorithm metadata required.'
     Assert-Condition ($Run.totalJobsScanned -eq 3 -and $null -ne $Run.finishedAt -and $null -eq $Run.errorMessage) 'Completed run counters/timestamps required.'
     $results = @($Run.results)
     Assert-Condition ($results.Count -eq $ExpectedJobIds.Count -and $Run.totalRecommended -eq $results.Count) 'Global Top-K/result counts differ.'
@@ -146,7 +146,7 @@ function Assert-Run {
             Assert-Condition ([decimal]$result.overallScore -eq [decimal]$result.rankingScore -and [decimal]$result.textScore -gt 0) 'PRIMARY must have positive text evidence and rankingScore=overallScore.'
             Assert-SameList @($result.missingSkills) @('redis') 'PRIMARY missing skills'
             Assert-Condition ([decimal]$result.skillScore -eq [decimal]0.8) 'PRIMARY must cover 4 of 5 declared skills.'
-            $expected = [decimal]0.65 * [decimal]$result.textScore + [decimal]0.35 * [decimal]$result.skillScore
+            $expected = [decimal]0.50 * [decimal]$result.textScore + [decimal]0.50 * [decimal]$result.skillScore
             Assert-Condition ([Math]::Abs([decimal]$result.overallScore - $expected) -le [decimal]0.00002) 'Persisted PRIMARY formula outside five-decimal rounding tolerance.'
         } else {
             Assert-Condition ($result.scoringStrategy -eq 'CROSS_LANGUAGE_SKILL_BASED' -and $null -eq $result.textScore -and $null -eq $result.overallScore) 'FALLBACK strategy/null semantics differ.'
@@ -292,7 +292,7 @@ SELECT COUNT(*) FROM jobs;
     $topRunId = Assert-PersistedAndHistory $topRun $cvId @($jobIds[0], $jobIds[1])
     $history = @(Invoke-JsonApi GET '/api/students/me/recommendation-runs')
     Assert-SameList @($history | ForEach-Object { [long]$_.id }) @($topRunId, $fullRunId) 'Public run history'
-    Assert-Condition (@($history | Where-Object { $_.status -ne 'SUCCESS' -or $_.algorithmVersion -ne 'english-global-idf-recommendation-v1' -or [long]$_.cvId -ne $cvId }).Count -eq 0) 'History metadata differs.'
+    Assert-Condition (@($history | Where-Object { $_.status -ne 'SUCCESS' -or $_.algorithmVersion -ne 'english-global-idf-recommendation-v2' -or [long]$_.cvId -ne $cvId }).Count -eq 0) 'History metadata differs.'
     $latest = @(Invoke-JsonApi GET '/api/students/me/recommendation-results/latest')
     Assert-SameList @($latest | ForEach-Object { [long]$_.id }) @($topRun.results | ForEach-Object { [long]$_.id }) 'Latest official result IDs'
     Assert-Condition ((Invoke-DatabaseScalar "SELECT COUNT(*) FROM recommendation_runs WHERE status='PROCESSING';") -eq '0') 'No PROCESSING run may remain.'

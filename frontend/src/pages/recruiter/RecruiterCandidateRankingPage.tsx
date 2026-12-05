@@ -38,7 +38,7 @@ export function RecruiterCandidateRankingPage() {
   const { jobId = "" } = useParams();
   const { showToast } = useToast();
   const [reloadKey, setReloadKey] = useState(0);
-  const [threshold, setThreshold] = useState("0.3");
+  const [threshold, setThreshold] = useState("0.1");
   const [primaryLimit, setPrimaryLimit] = useState("30");
   const [fallbackLimit, setFallbackLimit] = useState("30");
   const [creating, setCreating] = useState(false);
