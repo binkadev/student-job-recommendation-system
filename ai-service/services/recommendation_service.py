@@ -5,16 +5,23 @@ from __future__ import annotations
 from core.constants import (
     ALGORITHM,
     LANGUAGE_CONFIDENCE_THRESHOLD,
+    PROCESSING_VERSION,
     RECOMMENDATION_ALGORITHM_VERSION,
 )
+from core.errors import index_version_mismatch_error
 from nlp.english_pipeline import LoadedSpacyPipeline
 from nlp.skill_canonicalizer import SkillCatalog, load_default_catalog
 from schemas.common import LanguageCode
 from schemas.recommendation import (
+    IndexedRecommendationRequest,
+    JobIndexManifestResponse,
     RecommendationRequest,
     RecommendationResponse,
     RecommendationResult,
 )
+from scoring.bundle_loader import LoadedBundle
+from scoring.indexed_recommender import score_indexed_recommendations
+from scoring.job_index import JobIndexArtifact
 from scoring.job_recommender import (
     PreparedJob,
     ScoredRecommendation,
@@ -148,4 +155,115 @@ def recommend_students(
     )
 
 
-__all__ = ["recommend_students"]
+def get_job_index_manifest(bundle: LoadedBundle) -> JobIndexManifestResponse:
+    """Return the active CSR Job Index manifest (or available=False in bootstrap mode)."""
+
+    job_index = bundle.job_index
+    if job_index is None:
+        return JobIndexManifestResponse(
+            available=False,
+            indexVersion=None,
+            tfidfModelVersion=bundle.tfidf_artifact.model_version,
+            processingVersion=PROCESSING_VERSION,
+            jobCount=0,
+            entries={},
+        )
+    return JobIndexManifestResponse(
+        available=True,
+        indexVersion=job_index.index_version,
+        tfidfModelVersion=job_index.tfidf_model_version,
+        processingVersion=PROCESSING_VERSION,
+        jobCount=job_index.job_count,
+        entries=dict(job_index.entries),
+    )
+
+
+def recommend_students_indexed(
+    request: IndexedRecommendationRequest,
+    *,
+    spacy_pipeline: LoadedSpacyPipeline,
+    tfidf_artifact: TfidfModelArtifact,
+    job_index: JobIndexArtifact | None,
+    catalog: SkillCatalog | None = None,
+) -> RecommendationResponse:
+    """Recommend Jobs across 100% of indexedJobIds + deltaJobs using CSR sparse index."""
+
+    if not isinstance(request, IndexedRecommendationRequest):
+        raise TypeError("request must be an IndexedRecommendationRequest")
+    if not isinstance(spacy_pipeline, LoadedSpacyPipeline):
+        raise TypeError("spacy_pipeline must be a LoadedSpacyPipeline")
+    if not isinstance(tfidf_artifact, TfidfModelArtifact):
+        raise TypeError("tfidf_artifact must be a TfidfModelArtifact")
+
+    if job_index is None or request.expectedIndexVersion != job_index.index_version:
+        raise index_version_mismatch_error()
+
+    if not request.indexedJobIds and not request.deltaJobs:
+        return RecommendationResponse(
+            requestId=request.requestId,
+            algorithm=ALGORITHM,
+            algorithmVersion=RECOMMENDATION_ALGORITHM_VERSION,
+            results=[],
+        )
+
+    active_catalog = load_default_catalog() if catalog is None else catalog
+    if not isinstance(active_catalog, SkillCatalog):
+        raise TypeError("catalog must be a SkillCatalog")
+
+    cv_is_english = _is_confident_english_persisted(
+        request.cv.languageCode,
+        request.cv.languageConfidence,
+    )
+    cv_canonical_skills = active_catalog.canonicalize_many(request.cv.skills)
+
+    delta_primary: list[PreparedJob] = []
+    delta_fallback: list[PreparedJob] = []
+    for job in request.deltaJobs:
+        canonical_skills = active_catalog.canonicalize_many(job.skills)
+        job_is_english, processed_job_text = resolve_job_lexical_snapshot(
+            job,
+            spacy_pipeline=spacy_pipeline,
+            tokenize_if_english=True,
+        )
+        if cv_is_english and job_is_english and processed_job_text:
+            delta_primary.append(
+                PreparedJob(
+                    job_id=job.id,
+                    processed_text=processed_job_text,
+                    canonical_skills=canonical_skills,
+                )
+            )
+        else:
+            delta_fallback.append(
+                PreparedJob(
+                    job_id=job.id,
+                    processed_text="",
+                    canonical_skills=canonical_skills,
+                )
+            )
+
+    ordered = score_indexed_recommendations(
+        cv_processed_text=request.cv.processedText,
+        cv_is_english=cv_is_english,
+        cv_canonical_skills=cv_canonical_skills,
+        indexed_job_ids=request.indexedJobIds,
+        delta_primary_jobs=tuple(delta_primary),
+        delta_fallback_jobs=tuple(delta_fallback),
+        threshold=request.threshold,
+        limit=request.limit,
+        tfidf_artifact=tfidf_artifact,
+        job_index=job_index,
+    )
+    return RecommendationResponse(
+        requestId=request.requestId,
+        algorithm=ALGORITHM,
+        algorithmVersion=RECOMMENDATION_ALGORITHM_VERSION,
+        results=[_project_result(candidate) for candidate in ordered],
+    )
+
+
+__all__ = [
+    "get_job_index_manifest",
+    "recommend_students",
+    "recommend_students_indexed",
+]

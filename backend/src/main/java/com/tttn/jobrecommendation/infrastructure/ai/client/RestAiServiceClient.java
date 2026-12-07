@@ -10,11 +10,14 @@ import com.tttn.jobrecommendation.infrastructure.ai.config.AiServiceProperties;
 import com.tttn.jobrecommendation.infrastructure.ai.dto.AiCandidateRankingV3Request;
 import com.tttn.jobrecommendation.infrastructure.ai.dto.AiCandidateRankingV3Response;
 import com.tttn.jobrecommendation.infrastructure.ai.dto.AiCvParseResponse;
+import com.tttn.jobrecommendation.infrastructure.ai.dto.AiIndexedRecommendationRequest;
+import com.tttn.jobrecommendation.infrastructure.ai.dto.AiJobIndexManifestResponse;
 import com.tttn.jobrecommendation.infrastructure.ai.dto.AiJobPreprocessRequest;
 import com.tttn.jobrecommendation.infrastructure.ai.dto.AiJobPreprocessResponse;
 import com.tttn.jobrecommendation.infrastructure.ai.dto.AiRecommendationV3Request;
 import com.tttn.jobrecommendation.infrastructure.ai.dto.AiRecommendationV3Response;
 import com.tttn.jobrecommendation.infrastructure.ai.exception.AiCandidateRankingCapacityException;
+import com.tttn.jobrecommendation.infrastructure.ai.exception.AiIndexVersionMismatchException;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -101,6 +104,52 @@ public class RestAiServiceClient implements AiServiceClient {
                     .body(byte[].class);
             return deserializeRecommendationV3Response(responseBody);
         } catch (RestClientException exception) {
+            throw mapException(exception);
+        }
+    }
+
+    @Override
+    public AiJobIndexManifestResponse getJobIndexManifest() {
+        try {
+            byte[] responseBody = restClient.get()
+                    .uri("/internal/job-index/manifest")
+                    .header(INTERNAL_API_KEY_HEADER, internalApiKey)
+                    .header(RequestIdSupport.HEADER_NAME, outboundRequestId())
+                    .retrieve()
+                    .body(byte[].class);
+            return deserializeResponse(responseBody, AiJobIndexManifestResponse.class);
+        } catch (RestClientException exception) {
+            throw mapException(exception);
+        }
+    }
+
+    @Override
+    public AiRecommendationV3Response recommendIndexed(AiIndexedRecommendationRequest request) {
+        Objects.requireNonNull(request, "request must not be null");
+        try {
+            byte[] responseBody = restClient.post()
+                    .uri("/internal/recommendations/indexed")
+                    .header(INTERNAL_API_KEY_HEADER, internalApiKey)
+                    .header(RequestIdSupport.HEADER_NAME, outboundRequestId())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(request)
+                    .retrieve()
+                    .onStatus(status -> !status.is2xxSuccessful(), (sentRequest, response) -> {
+                        if (response.getStatusCode().value() == 409) {
+                            throw new AiIndexVersionMismatchException();
+                        }
+                        if (response.getStatusCode().is5xxServerError()) {
+                            throw new AppException(ErrorCode.AI_SERVICE_UNAVAILABLE);
+                        }
+                        throw new AppException(ErrorCode.AI_SERVICE_INVALID_RESPONSE);
+                    })
+                    .body(byte[].class);
+            return deserializeRecommendationV3Response(responseBody);
+        } catch (RestClientException exception) {
+            if (exception instanceof RestClientResponseException responseException
+                    && responseException.getStatusCode().value() == 409) {
+                throw new AiIndexVersionMismatchException();
+            }
             throw mapException(exception);
         }
     }

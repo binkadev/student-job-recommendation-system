@@ -5,7 +5,7 @@ import com.tttn.jobrecommendation.infrastructure.ai.dto.AiRecommendationV3Reques
 import java.util.List;
 import java.util.Map;
 
-record RecommendationGenerationV3Context(
+public record RecommendationGenerationV3Context(
         Long runId,
         AiRecommendationV3Request request,
         Map<Long, List<String>> jobSkillsById,

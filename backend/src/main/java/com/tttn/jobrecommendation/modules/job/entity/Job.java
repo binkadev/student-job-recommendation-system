@@ -104,6 +104,9 @@ public class Job {
     @Column(name = "content_hash", length = 64)
     private String contentHash;
 
+    @Column(name = "skills_hash", length = 64)
+    private String skillsHash;
+
     @Column(name = "analyzed_at")
     private LocalDateTime analyzedAt;
 

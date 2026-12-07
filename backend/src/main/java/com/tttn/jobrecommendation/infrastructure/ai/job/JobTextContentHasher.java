@@ -87,10 +87,30 @@ public final class JobTextContentHasher {
     }
 
     public static String sha256(String title, String description, String requirements) {
-        String canonical = formatSourceText(title, description, requirements);
+        return sha256Utf8(formatSourceText(title, description, requirements));
+    }
+
+    /**
+     * Computes canonical SHA-256 hex digest over sorted unique canonical skill names
+     * joined by {@code "\n"}, matching {@code ai-service/nlp/skill_canonicalizer.py#compute_skills_hash}.
+     */
+    public static String skillsSha256(List<String> canonicalSkills) {
+        if (canonicalSkills == null || canonicalSkills.isEmpty()) {
+            return sha256Utf8("");
+        }
+        String joined = canonicalSkills.stream()
+                .filter(StringUtils::hasText)
+                .distinct()
+                .sorted()
+                .reduce((left, right) -> left + "\n" + right)
+                .orElse("");
+        return sha256Utf8(joined);
+    }
+
+    private static String sha256Utf8(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(canonical.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 algorithm is unavailable", exception);
         }

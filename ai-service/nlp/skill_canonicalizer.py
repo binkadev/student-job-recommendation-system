@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+import hashlib
 import json
 from pathlib import Path
 from types import MappingProxyType
@@ -158,15 +159,38 @@ def load_skill_catalog(path: str | Path) -> SkillCatalog:
     return _build_catalog(document)
 
 
-def load_default_catalog() -> SkillCatalog:
-    """Load the checked-in catalog independently of the process CWD."""
+def default_catalog_path() -> Path:
+    """Return the path to the checked-in canonical skill catalog."""
 
-    catalog_path = (
+    return (
         Path(__file__).resolve().parents[1]
         / "resources"
         / "skill_catalog.v1.json"
     )
-    return load_skill_catalog(catalog_path)
+
+
+def compute_catalog_file_hash(path: str | Path | None = None) -> str:
+    """Compute SHA-256 hex digest of the canonical skill catalog bytes."""
+
+    target = default_catalog_path() if path is None else Path(path)
+    return hashlib.sha256(target.read_bytes()).hexdigest()
+
+
+def compute_skills_hash(canonical_skills: Iterable[str]) -> str:
+    """Compute canonical SHA-256 hex digest over sorted unique skill names.
+
+    Matches Java ``JobTextContentHasher.skillsSha256`` byte-for-byte:
+    ``"\\n".join(sorted(unique_non_blank_skills))`` UTF-8 SHA-256 lowercase hex.
+    """
+
+    cleaned = sorted({skill for skill in canonical_skills if isinstance(skill, str) and skill.strip()})
+    return hashlib.sha256("\n".join(cleaned).encode("utf-8")).hexdigest()
+
+
+def load_default_catalog() -> SkillCatalog:
+    """Load the checked-in catalog independently of the process CWD."""
+
+    return load_skill_catalog(default_catalog_path())
 
 
 def _reject_non_json_constant(value: str) -> object:

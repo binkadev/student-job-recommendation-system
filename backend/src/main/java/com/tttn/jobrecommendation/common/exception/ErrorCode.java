@@ -83,6 +83,11 @@ public enum ErrorCode {
             "Recommendation generation failed",
             HttpStatus.BAD_GATEWAY
     ),
+    RECOMMENDATION_ALREADY_PROCESSING(
+            "RECOMMENDATION_ALREADY_PROCESSING",
+            "Recommendation generation is already processing",
+            HttpStatus.CONFLICT
+    ),
     SAVED_CANDIDATE_ALREADY_EXISTS(
             "SAVED_CANDIDATE_ALREADY_EXISTS",
             "Candidate is already saved",

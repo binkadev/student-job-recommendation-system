@@ -50,7 +50,7 @@ public class CompanyVerificationDocumentStorage {
             bytes = input.readNBytes(MAX_BYTES + 1);
         } catch (IOException ex) { throw storageError(); }
         if (bytes.length > MAX_BYTES) throw new AppException(ErrorCode.UPLOAD_TOO_LARGE);
-        String extension = detect(bytes);
+        String extension = detect(bytes, true);
         String key = UUID.randomUUID() + "." + extension;
         boolean created = false;
         try {
@@ -82,7 +82,7 @@ public class CompanyVerificationDocumentStorage {
             ensureRoot(false);
             if (bytes.length > MAX_BYTES) throw unavailable();
             String extension;
-            try { extension = detect(bytes); } catch (AppException ex) { throw unavailable(); }
+            try { extension = detect(bytes, false); } catch (AppException ex) { throw unavailable(); }
             if (!key.endsWith("." + extension)) throw unavailable();
             String type = switch (extension) { case "pdf" -> "application/pdf"; case "png" -> "image/png"; default -> "image/jpeg"; };
             return new VerificationDocumentDownload(bytes, type, extension);
@@ -120,7 +120,7 @@ public class CompanyVerificationDocumentStorage {
                 java.nio.file.attribute.PosixFilePermissions.fromString(directory ? "rwx------" : "rw-------"))};
     }
 
-    private String detect(byte[] bytes) {
+    private String detect(byte[] bytes, boolean decodePixels) {
         if (bytes.length == 0) throw invalid();
         String header = new String(bytes, 0, Math.min(bytes.length, 9), StandardCharsets.US_ASCII);
         if (header.matches("%PDF-(1\\.[0-7]|2\\.0)[\\r\\n]")) {
@@ -140,16 +140,18 @@ public class CompanyVerificationDocumentStorage {
         boolean jpeg = bytes.length >= 4 && (bytes[0] & 255) == 255 && (bytes[1] & 255) == 216 && (bytes[2] & 255) == 255
                 && (bytes[bytes.length - 2] & 255) == 255 && (bytes[bytes.length - 1] & 255) == 217;
         if (!png && !jpeg) throw invalid();
-        try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
-            var readers = ImageIO.getImageReaders(input);
-            if (!readers.hasNext()) throw invalid();
-            var reader = readers.next();
-            try {
-                reader.setInput(input);
-                long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
-                if (pixels <= 0 || pixels > 25_000_000 || reader.read(0) == null) throw invalid();
-            } finally { reader.dispose(); }
-        } catch (IOException | IllegalArgumentException ex) { throw invalid(); }
+        if (decodePixels) {
+            try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(bytes))) {
+                var readers = ImageIO.getImageReaders(input);
+                if (!readers.hasNext()) throw invalid();
+                var reader = readers.next();
+                try {
+                    reader.setInput(input);
+                    long pixels = (long) reader.getWidth(0) * reader.getHeight(0);
+                    if (pixels <= 0 || pixels > 25_000_000 || reader.read(0) == null) throw invalid();
+                } finally { reader.dispose(); }
+            } catch (IOException | IllegalArgumentException ex) { throw invalid(); }
+        }
         return png ? "png" : "jpg";
     }
     private AppException invalid() { return new AppException(ErrorCode.BAD_REQUEST, "Use a nonempty PDF, PNG or JPEG verification document (images up to 25 megapixels)"); }

@@ -5,6 +5,7 @@ import com.tttn.jobrecommendation.common.enums.JobStatus;
 import com.tttn.jobrecommendation.common.exception.AppException;
 import com.tttn.jobrecommendation.common.exception.ErrorCode;
 import com.tttn.jobrecommendation.infrastructure.ai.config.RecommendationCorpusProperties;
+import com.tttn.jobrecommendation.infrastructure.ai.dto.AiJobIndexManifestResponse;
 import com.tttn.jobrecommendation.infrastructure.ai.dto.AiRecommendationV3Request;
 import com.tttn.jobrecommendation.infrastructure.ai.job.JobTextContentHasher;
 import com.tttn.jobrecommendation.infrastructure.ai.skill.SkillCatalogCanonicalizer;
@@ -19,10 +20,10 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -31,7 +32,6 @@ import java.util.Set;
 class EligibleJobCorpusV3Builder {
 
     private static final int MAX_JOB_SKILLS = 100;
-    private static final int MAX_FTS_QUERY_TOKENS = 64;
     private static final String EMPTY_SKILL_SENTINEL = "__sjrs_no_skill__";
 
     private final JobRepository jobRepository;
@@ -63,11 +63,111 @@ class EligibleJobCorpusV3Builder {
     record EligibleJobCorpus(List<AiRecommendationV3Request.JobInput> jobs, int totalEligibleJobs) {
     }
 
+    record IndexedCorpusPlan(
+            boolean useIndexed,
+            String indexVersion,
+            List<Long> indexedJobIds,
+            List<AiRecommendationV3Request.JobInput> deltaJobs,
+            Set<Long> eligibleJobIds,
+            int totalEligibleJobs
+    ) {
+    }
+
     List<AiRecommendationV3Request.JobInput> build(LocalDate today) {
         List<Job> jobs = jobRepository.findEligibleForRecommendation(
                 JobStatus.ACTIVE, CompanyStatus.VERIFIED, today
         );
         return toJobInputs(jobs);
+    }
+
+    IndexedCorpusPlan prepareIndexedCorpus(LocalDate today, AiJobIndexManifestResponse manifest) {
+        if (manifest == null || !manifest.available() || !StringUtils.hasText(manifest.indexVersion())) {
+            return new IndexedCorpusPlan(false, null, List.of(), List.of(), Set.of(), 0);
+        }
+        List<JobRepository.EligibleJobIndexRow> rows = jobRepository.findEligibleIndexMetadata(
+                JobStatus.ACTIVE, CompanyStatus.VERIFIED, today
+        );
+        int totalEligible = rows.size();
+        if (totalEligible == 0) {
+            return new IndexedCorpusPlan(true, manifest.indexVersion(), List.of(), List.of(), Set.of(), 0);
+        }
+
+        Map<String, List<String>> manifestEntries = manifest.entries() == null ? Map.of() : manifest.entries();
+        List<Long> indexedJobIds = new ArrayList<>(totalEligible);
+        List<Long> deltaJobIds = new ArrayList<>();
+        Set<Long> eligibleJobIds = new HashSet<>(totalEligible);
+
+        for (JobRepository.EligibleJobIndexRow row : rows) {
+            Long id = row.getId();
+            eligibleJobIds.add(id);
+            List<String> manifestHashes = manifestEntries.get(String.valueOf(id));
+            boolean matchesIndex = manifestHashes != null
+                    && manifestHashes.size() == 2
+                    && JobTextContentHasher.PROCESSING_VERSION.equals(row.getProcessingVersion())
+                    && StringUtils.hasText(row.getContentHash())
+                    && StringUtils.hasText(row.getSkillsHash())
+                    && row.getContentHash().equals(manifestHashes.get(0))
+                    && row.getSkillsHash().equals(manifestHashes.get(1));
+            if (matchesIndex) {
+                indexedJobIds.add(id);
+            } else {
+                deltaJobIds.add(id);
+            }
+        }
+
+        int maxDelta = Math.max(1, recommendationCorpusProperties.getMaxCandidateJobs());
+        if (deltaJobIds.size() > maxDelta) {
+            return new IndexedCorpusPlan(false, null, List.of(), List.of(), Set.of(), totalEligible);
+        }
+
+        List<AiRecommendationV3Request.JobInput> deltaJobs = loadJobInputsByIds(deltaJobIds);
+        return new IndexedCorpusPlan(
+                true,
+                manifest.indexVersion(),
+                List.copyOf(indexedJobIds),
+                deltaJobs,
+                Set.copyOf(eligibleJobIds),
+                totalEligible
+        );
+    }
+
+    List<AiRecommendationV3Request.JobInput> loadJobInputsByIds(List<Long> jobIds) {
+        if (jobIds == null || jobIds.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Job> jobsById = new HashMap<>(jobIds.size());
+        for (Job job : jobRepository.findWithCompanyByIdIn(jobIds)) {
+            jobsById.put(job.getId(), job);
+        }
+        List<Job> orderedJobs = jobIds.stream()
+                .map(jobsById::get)
+                .filter(Objects::nonNull)
+                .toList();
+        return toJobInputs(orderedJobs);
+    }
+
+    Map<Long, List<String>> loadCanonicalSkillsByJobIds(Collection<Long> jobIds) {
+        if (jobIds == null || jobIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> idList = List.copyOf(jobIds);
+        Map<Long, List<String>> rawSkillsByJob = new HashMap<>();
+        for (JobSkill jobSkill : jobSkillRepository.findByJobIdInOrderByJobIdAscIdAsc(idList)) {
+            String skill = StringUtils.hasText(jobSkill.getSkill().getNormalizedName())
+                    ? jobSkill.getSkill().getNormalizedName()
+                    : jobSkill.getSkill().getName();
+            if (StringUtils.hasText(skill)) {
+                rawSkillsByJob.computeIfAbsent(jobSkill.getJob().getId(), ignored -> new ArrayList<>()).add(skill);
+            }
+        }
+        Map<Long, List<String>> canonicalByJob = new HashMap<>(idList.size());
+        for (Long jobId : idList) {
+            canonicalByJob.put(
+                    jobId,
+                    skillCatalogCanonicalizer.canonicalizeAllSorted(rawSkillsByJob.getOrDefault(jobId, List.of()))
+            );
+        }
+        return Map.copyOf(canonicalByJob);
     }
 
     EligibleJobCorpus buildForCv(LocalDate today, CvFile cvFile) {
@@ -82,25 +182,16 @@ class EligibleJobCorpusV3Builder {
                 cvFile.getExtractedSkills() == null ? List.of() : cvFile.getExtractedSkills()
         );
         List<String> querySkills = cvSkills.isEmpty() ? List.of(EMPTY_SKILL_SENTINEL) : cvSkills;
-        String ftsQuery = buildSanitizedFtsOrQuery(cvFile.getProcessedText());
         int maxCandidates = Math.max(1, recommendationCorpusProperties.getMaxCandidateJobs());
 
         List<Long> candidateIds = jobRepository.findTopCandidateJobIdsForRecommendation(
-                today, querySkills, ftsQuery, maxCandidates
+                today, querySkills, maxCandidates
         );
         if (candidateIds.isEmpty()) {
             return new EligibleJobCorpus(List.of(), totalEligible);
         }
 
-        Map<Long, Job> jobsById = new HashMap<>(candidateIds.size());
-        for (Job job : jobRepository.findWithCompanyByIdIn(candidateIds)) {
-            jobsById.put(job.getId(), job);
-        }
-        List<Job> orderedJobs = candidateIds.stream()
-                .map(jobsById::get)
-                .filter(Objects::nonNull)
-                .toList();
-        return new EligibleJobCorpus(toJobInputs(orderedJobs), totalEligible);
+        return new EligibleJobCorpus(loadJobInputsByIds(candidateIds), totalEligible);
     }
 
     private List<AiRecommendationV3Request.JobInput> toJobInputs(List<Job> jobs) {
@@ -145,22 +236,5 @@ class EligibleJobCorpusV3Builder {
                     skills
             );
         }).toList();
-    }
-
-    static String buildSanitizedFtsOrQuery(String processedText) {
-        if (!StringUtils.hasText(processedText)) {
-            return "";
-        }
-        String[] rawTokens = processedText.toLowerCase(Locale.ROOT).split("[^a-z0-9]+");
-        Set<String> sanitized = new LinkedHashSet<>();
-        for (String token : rawTokens) {
-            if (token.length() >= 2) {
-                sanitized.add(token);
-                if (sanitized.size() >= MAX_FTS_QUERY_TOKENS) {
-                    break;
-                }
-            }
-        }
-        return String.join("|", sanitized);
     }
 }

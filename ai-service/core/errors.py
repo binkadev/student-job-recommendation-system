@@ -111,6 +111,14 @@ def unprocessable_document_error() -> ApiError:
     )
 
 
+def index_version_mismatch_error() -> ApiError:
+    return ApiError(
+        409,
+        "INDEX_VERSION_MISMATCH",
+        "Job index version mismatch.",
+    )
+
+
 def internal_error() -> ApiError:
     return ApiError(
         500,

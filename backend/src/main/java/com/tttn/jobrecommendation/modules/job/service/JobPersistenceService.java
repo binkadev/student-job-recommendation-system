@@ -9,6 +9,7 @@ import com.tttn.jobrecommendation.common.exception.ErrorCode;
 import com.tttn.jobrecommendation.common.exception.ResourceNotFoundException;
 import com.tttn.jobrecommendation.infrastructure.ai.dto.AiJobPreprocessResponse;
 import com.tttn.jobrecommendation.infrastructure.ai.job.JobTextContentHasher;
+import com.tttn.jobrecommendation.infrastructure.ai.skill.SkillCatalogCanonicalizer;
 import com.tttn.jobrecommendation.modules.company.entity.Company;
 import com.tttn.jobrecommendation.modules.company.repository.CompanyRepository;
 import com.tttn.jobrecommendation.modules.job.dto.request.CreateJobRequest;
@@ -47,6 +48,7 @@ class JobPersistenceService {
     private final JobMapper jobMapper;
     private final JobModerationPolicy moderationPolicy;
     private final NotificationService notificationService;
+    private final SkillCatalogCanonicalizer skillCatalogCanonicalizer;
 
     record SnapshotTarget(
             Long jobId,
@@ -93,6 +95,7 @@ class JobPersistenceService {
 
         Job savedJob = jobRepository.save(job);
         List<JobSkill> jobSkills = syncJobSkills(savedJob, request.getSkills());
+        updateSkillsHash(savedJob, jobSkills);
         return new MutationResult(
                 jobMapper.toJobDetailResponse(savedJob, jobSkills),
                 buildSnapshotTarget(savedJob)
@@ -153,6 +156,9 @@ class JobPersistenceService {
 
         Job savedJob = jobRepository.save(job);
         List<JobSkill> jobSkills = syncJobSkills(savedJob, request.getSkills());
+        if (request.getSkills() != null || savedJob.getSkillsHash() == null) {
+            updateSkillsHash(savedJob, jobSkills);
+        }
         return jobMapper.toJobDetailResponse(savedJob, jobSkills);
     }
 
@@ -222,6 +228,9 @@ class JobPersistenceService {
         job.setLanguageConfidence(result.languageConfidence());
         job.setProcessingVersion(result.processingVersion());
         job.setContentHash(currentHash);
+        if (job.getSkillsHash() == null) {
+            updateSkillsHashOnly(job, getJobSkills(job));
+        }
         job.setAnalyzedAt(LocalDateTime.now());
         jobRepository.save(job);
     }
@@ -269,6 +278,22 @@ class JobPersistenceService {
                 .map(request -> toJobSkill(job, request))
                 .toList();
         return jobSkillRepository.saveAll(jobSkills);
+    }
+
+    private void updateSkillsHash(Job job, List<JobSkill> jobSkills) {
+        updateSkillsHashOnly(job, jobSkills);
+        jobRepository.save(job);
+    }
+
+    private void updateSkillsHashOnly(Job job, List<JobSkill> jobSkills) {
+        List<String> rawSkillNames = jobSkills.stream()
+                .map(js -> StringUtils.hasText(js.getSkill().getNormalizedName())
+                        ? js.getSkill().getNormalizedName()
+                        : js.getSkill().getName())
+                .filter(StringUtils::hasText)
+                .toList();
+        List<String> canonicalSkills = skillCatalogCanonicalizer.canonicalizeAllSorted(rawSkillNames);
+        job.setSkillsHash(JobTextContentHasher.skillsSha256(canonicalSkills));
     }
 
     private JobSkill toJobSkill(Job job, JobSkillRequest request) {

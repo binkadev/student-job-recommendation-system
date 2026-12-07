@@ -18,7 +18,8 @@ WORKDIR /app
 
 RUN addgroup -S app \
     && adduser -S -G app app \
-    && mkdir -p /app/data/cvs \
+    && mkdir -p /app/data/cvs /app/data/company-verification \
+    && chmod 700 /app/data/company-verification \
     && chown -R app:app /app
 
 COPY --from=build --chown=app:app /workspace/app.jar /app/app.jar
