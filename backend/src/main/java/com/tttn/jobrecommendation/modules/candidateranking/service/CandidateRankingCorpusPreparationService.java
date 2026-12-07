@@ -90,7 +90,7 @@ public class CandidateRankingCorpusPreparationService {
                     || !StringUtils.hasText(row.cvLanguageCode()) || row.cvLanguageConfidence() == null
                     || row.cvLanguageConfidence().compareTo(java.math.BigDecimal.ZERO) < 0
                     || row.cvLanguageConfidence().compareTo(java.math.BigDecimal.ONE) > 0
-                    || !"english-spacy-v1-skills-v1".equals(row.cvProcessingVersion())) { notReady++; continue; }
+                    || !JobTextContentHasher.PROCESSING_VERSION.equals(row.cvProcessingVersion())) { notReady++; continue; }
             candidates.add(new CandidateRankingCandidateSnapshot(row.applicationId(), row.applicationStatus(), row.cvId(),
                     row.cvExtractedText(), row.cvProcessedText(), skillCatalogCanonicalizer.canonicalizeAllSorted(
                     row.cvExtractedSkills() == null ? List.of() : row.cvExtractedSkills()), row.cvAnalysisStatus(),

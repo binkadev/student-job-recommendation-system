@@ -4,9 +4,9 @@ from decimal import ROUND_HALF_UP, Decimal
 
 
 ALGORITHM = "tfidf-cosine-hybrid"
-RECOMMENDATION_ALGORITHM_VERSION = "english-global-idf-recommendation-v1"
-CANDIDATE_RANKING_ALGORITHM_VERSION = "english-global-idf-candidate-ranking-v1"
-PROCESSING_VERSION = "english-spacy-v1-skills-v1"
+RECOMMENDATION_ALGORITHM_VERSION = "english-global-idf-recommendation-v2"
+CANDIDATE_RANKING_ALGORITHM_VERSION = "english-global-idf-candidate-ranking-v2"
+PROCESSING_VERSION = "english-spacy-v2-skills-v1"
 SKILL_CATALOG_VERSION = "skills-v1"
 
 LANGUAGE_CONFIDENCE_THRESHOLD = 0.65

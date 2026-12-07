@@ -127,7 +127,7 @@ try {
 INSERT INTO skills (name, normalized_name, category) VALUES
  ('Java','java','Backend'),('Spring Boot','spring boot','Backend'),('PostgreSQL','postgresql','Database'),('Docker','docker','DevOps');
 INSERT INTO cv_files (student_id,file_name,original_file_name,stored_file_name,file_url,file_path,content_type,file_size,extracted_text,processed_text,extracted_skills,is_active,analysis_status,language_code,language_confidence,processing_version,analyzed_at)
-SELECT s.id,'student.pdf','student.pdf','student.pdf','e2e/student.pdf','e2e/student.pdf','application/pdf',128,'ignored','software_engineer java spring_boot build rest_api postgresql docker','["docker","java","postgresql","spring boot"]',TRUE,'READY','en',0.99,'english-spacy-v1-skills-v1',CURRENT_TIMESTAMP FROM students s JOIN users u ON u.id=s.user_id WHERE u.email='recommendation-e2e-student@example.test';
+SELECT s.id,'student.pdf','student.pdf','student.pdf','e2e/student.pdf','e2e/student.pdf','application/pdf',128,'ignored','software_engineer java spring_boot build rest_api postgresql docker','["docker","java","postgresql","spring boot"]',TRUE,'READY','en',0.99,'english-spacy-v2-skills-v1',CURRENT_TIMESTAMP FROM students s JOIN users u ON u.id=s.user_id WHERE u.email='recommendation-e2e-student@example.test';
 -- There is no public Admin registration. Bootstrap one NEW test-only identity
 -- in this fresh owned DB, reusing only the random fixture password's BCrypt hash.
 INSERT INTO users (email,password_hash,full_name,role,status)
@@ -182,7 +182,7 @@ FROM users WHERE email='recommendation-e2e-student@example.test';
     Assert-Condition ((Invoke-DatabaseScalar "SELECT string_agg(version,',' ORDER BY installed_rank) FROM flyway_schema_history WHERE success AND version IS NOT NULL;") -eq ((1..26) -join ',')) 'Exactly Flyway V1-V26 must be applied.'
     Assert-Condition ((Invoke-DatabaseScalar "SELECT COUNT(*) FROM flyway_schema_history WHERE NOT success OR (version IS NOT NULL AND checksum IS NULL);") -eq '0') 'All applied migrations must have successful checksums.'
     $created=Invoke-Api POST '/api/students/me/recommendations/generate' @{cvId=[long]$cvId;threshold=0;limit=10} $headers; Assert-Condition $created.success 'Public Student generation must succeed.'
-    $run=$created.data; Assert-Condition ($run.status -eq 'SUCCESS' -and $run.algorithm -eq 'tfidf-cosine-hybrid' -and $run.algorithmVersion -eq 'english-global-idf-recommendation-v1') 'Student V3 run metadata is invalid.'
+    $run=$created.data; Assert-Condition ($run.status -eq 'SUCCESS' -and $run.algorithm -eq 'tfidf-cosine-hybrid' -and $run.algorithmVersion -eq 'english-global-idf-recommendation-v2') 'Student V3 run metadata is invalid.'
     Write-FixtureDiagnostics $run
     $results=@($run.results);Assert-Condition ($results.Count -eq 2) 'Fixture must return one PRIMARY and one FALLBACK.'
     Assert-Condition (@($results | Where-Object rankingTier -eq 'PRIMARY').Count -eq 1 -and @($results | Where-Object rankingTier -eq 'FALLBACK').Count -eq 1) 'Exactly one result per V3 tier is required.'
@@ -197,8 +197,8 @@ FROM users WHERE email='recommendation-e2e-student@example.test';
     Assert-Condition ([decimal]$primary.rankingScore -lt 1 -and [int]$primary.rankPosition -lt [int]$fallback.rankPosition) 'PRIMARY must precede FALLBACK 1.0 cross-tier.'
     Assert-Condition ((@($fallback.matchedKeywords) -join '|') -eq 'docker|java|postgresql|spring boot' -and @($fallback.missingSkills).Count -eq 0) 'FALLBACK canonical skill evidence is invalid.'
     # Public and SQL scores are NUMERIC(8,5); allow only its maximum rounding discrepancy.
-    $weighted = [decimal]'0.65' * [decimal]$primary.textScore + [decimal]'0.35' * [decimal]$primary.skillScore
-    Assert-Condition ([Math]::Abs([decimal]$primary.overallScore - $weighted) -le [decimal]'0.00001') 'PRIMARY must preserve 0.65 text / 0.35 skill weighting at persisted precision.'
+    $weighted = [decimal]'0.50' * [decimal]$primary.textScore + [decimal]'0.50' * [decimal]$primary.skillScore
+    Assert-Condition ([Math]::Abs([decimal]$primary.overallScore - $weighted) -le [decimal]'0.00001') 'PRIMARY must preserve 0.50 text / 0.50 skill weighting at persisted precision.'
     $runId=[long]$run.id
     $db=Invoke-DatabaseScalar "SELECT ranking_tier || '|' || score || '|' || skill_score || '|' || COALESCE(overall_score::text,'NULL') || '|' || COALESCE(text_score::text,'NULL') || '|' || rank_position || '|' || tier_rank_position FROM recommendation_results WHERE run_id=$runId AND ranking_tier='FALLBACK';"
     Assert-Condition ($db -match '^FALLBACK\|1\.00000\|1\.00000\|NULL\|NULL\|2\|1$') 'Persisted Student FALLBACK V3 state is invalid.'

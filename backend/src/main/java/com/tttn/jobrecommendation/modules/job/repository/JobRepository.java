@@ -14,6 +14,7 @@ import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.time.LocalDate;
 import java.util.List;
@@ -84,6 +85,34 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
             @Param("today") LocalDate today
     );
 
+    interface EligibleJobIndexRow {
+        Long getId();
+        String getContentHash();
+        String getSkillsHash();
+        String getProcessingVersion();
+        String getLanguageCode();
+        BigDecimal getLanguageConfidence();
+    }
+
+    @Query("""
+            select job.id as id,
+                   job.contentHash as contentHash,
+                   job.skillsHash as skillsHash,
+                   job.processingVersion as processingVersion,
+                   job.languageCode as languageCode,
+                   job.languageConfidence as languageConfidence
+            from Job job
+            where job.status = :jobStatus
+              and job.company.status = :companyStatus
+              and (job.deadline is null or job.deadline >= :today)
+            order by job.id asc
+            """)
+    List<EligibleJobIndexRow> findEligibleIndexMetadata(
+            @Param("jobStatus") JobStatus jobStatus,
+            @Param("companyStatus") CompanyStatus companyStatus,
+            @Param("today") LocalDate today
+    );
+
     @Query(value = """
             SELECT j.id
             FROM jobs j
@@ -99,17 +128,7 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
               AND c.status = 'VERIFIED'
               AND (j.deadline IS NULL OR j.deadline >= :today)
             ORDER BY
-                (CAST(COALESCE(sm.skill_matches, 0) AS DOUBLE PRECISION) * 10.0 +
-                 CASE
-                     WHEN :ftsQuery = '' THEN 0.0
-                     ELSE CAST(ts_rank_cd(
-                         to_tsvector(
-                             'english',
-                             COALESCE(j.title, '') || ' ' || COALESCE(j.description, '') || ' ' || COALESCE(j.requirements, '')
-                         ),
-                         to_tsquery('english', :ftsQuery)
-                     ) AS DOUBLE PRECISION)
-                 END) DESC,
+                COALESCE(sm.skill_matches, 0) DESC,
                 COALESCE(j.published_at, j.created_at) DESC,
                 j.id ASC
             LIMIT :maxCandidates
@@ -117,7 +136,6 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
     List<Long> findTopCandidateJobIdsForRecommendation(
             @Param("today") LocalDate today,
             @Param("cvSkills") Collection<String> cvSkills,
-            @Param("ftsQuery") String ftsQuery,
             @Param("maxCandidates") int maxCandidates
     );
 

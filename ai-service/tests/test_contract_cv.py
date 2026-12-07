@@ -47,12 +47,12 @@ def _runtime_environment(**overrides: str) -> dict[str, str]:
 
 def test_locked_contract_constants_are_exact() -> None:
     assert ALGORITHM == "tfidf-cosine-hybrid"
-    assert RECOMMENDATION_ALGORITHM_VERSION == "english-global-idf-recommendation-v1"
+    assert RECOMMENDATION_ALGORITHM_VERSION == "english-global-idf-recommendation-v2"
     assert (
         CANDIDATE_RANKING_ALGORITHM_VERSION
-        == "english-global-idf-candidate-ranking-v1"
+        == "english-global-idf-candidate-ranking-v2"
     )
-    assert PROCESSING_VERSION == "english-spacy-v1-skills-v1"
+    assert PROCESSING_VERSION == "english-spacy-v2-skills-v1"
 
 
 def test_cv_parse_response_contract_is_strict_and_bounded() -> None:

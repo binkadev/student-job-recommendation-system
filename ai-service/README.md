@@ -30,9 +30,9 @@ Every `/internal/*` route requires `X-Internal-Api-Key` validated with constant-
 ### Active Contract Metadata
 
 - Algorithm: `tfidf-cosine-hybrid`
-- Recommendation algorithm version: `english-global-idf-recommendation-v1`
-- Candidate ranking algorithm version: `english-global-idf-candidate-ranking-v1`
-- CV processing version: `english-spacy-v1-skills-v1`
+- Recommendation algorithm version: `english-global-idf-recommendation-v2`
+- Candidate ranking algorithm version: `english-global-idf-candidate-ranking-v2`
+- CV processing version: `english-spacy-v2-skills-v1`
 - Skill catalog version: `skills-v1`
 
 ## Docker Multi-Stage Build & Offline Training

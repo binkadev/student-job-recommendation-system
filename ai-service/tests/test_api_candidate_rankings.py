@@ -84,8 +84,8 @@ def _response(request) -> CandidateRankingResponse:
                     "applicationId": candidate.applicationId,
                     "cvId": candidate.cvId,
                     "rankingTier": "PRIMARY",
-                    "rankingScore": 0.72,
-                    "overallScore": 0.72,
+                    "rankingScore": 0.75,
+                    "overallScore": 0.75,
                     "textScore": 0.65,
                     "skillScore": 0.85,
                     "scoringStrategy": "SAME_LANGUAGE_HYBRID",
@@ -148,14 +148,14 @@ def test_valid_authenticated_request_calls_service_and_preserves_contract(
     assert response.json() == {
         "requestId": BUSINESS_REQUEST_ID,
         "algorithm": "tfidf-cosine-hybrid",
-        "algorithmVersion": "english-global-idf-candidate-ranking-v1",
+        "algorithmVersion": "english-global-idf-candidate-ranking-v2",
         "results": [
             {
                 "applicationId": 300,
                 "cvId": 55,
                 "rankingTier": "PRIMARY",
-                "rankingScore": 0.72,
-                "overallScore": 0.72,
+                "rankingScore": 0.75,
+                "overallScore": 0.75,
                 "textScore": 0.65,
                 "skillScore": 0.85,
                 "scoringStrategy": "SAME_LANGUAGE_HYBRID",

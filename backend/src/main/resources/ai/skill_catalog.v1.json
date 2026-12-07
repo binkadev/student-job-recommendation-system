@@ -635,7 +635,8 @@
     {
       "canonical": "api",
       "aliases": [
-        "api"
+        "api",
+        "apis"
       ]
     },
     {
@@ -690,12 +691,6 @@
       "canonical": "api testing",
       "aliases": [
         "api testing"
-      ]
-    },
-    {
-      "canonical": "apis",
-      "aliases": [
-        "apis"
       ]
     },
     {
@@ -2295,19 +2290,14 @@
     {
       "canonical": "container",
       "aliases": [
-        "container"
+        "container",
+        "containers"
       ]
     },
     {
       "canonical": "containerization",
       "aliases": [
         "containerization"
-      ]
-    },
-    {
-      "canonical": "containers",
-      "aliases": [
-        "containers"
       ]
     },
     {
@@ -2415,19 +2405,14 @@
     {
       "canonical": "coroutine",
       "aliases": [
-        "coroutine"
+        "coroutine",
+        "coroutines"
       ]
     },
     {
       "canonical": "coroutine/rx",
       "aliases": [
         "coroutine/rx"
-      ]
-    },
-    {
-      "canonical": "coroutines",
-      "aliases": [
-        "coroutines"
       ]
     },
     {
@@ -2739,19 +2724,14 @@
     {
       "canonical": "database",
       "aliases": [
-        "database"
+        "database",
+        "databases"
       ]
     },
     {
       "canonical": "database management",
       "aliases": [
         "database management"
-      ]
-    },
-    {
-      "canonical": "databases",
-      "aliases": [
-        "databases"
       ]
     },
     {
@@ -2865,12 +2845,7 @@
     {
       "canonical": "design pattern",
       "aliases": [
-        "design pattern"
-      ]
-    },
-    {
-      "canonical": "design patterns",
-      "aliases": [
+        "design pattern",
         "design patterns"
       ]
     },
@@ -3242,12 +3217,6 @@
       ]
     },
     {
-      "canonical": "email",
-      "aliases": [
-        "email"
-      ]
-    },
-    {
       "canonical": "email exchange server",
       "aliases": [
         "email exchange server"
@@ -3286,12 +3255,7 @@
     {
       "canonical": "embedded system",
       "aliases": [
-        "embedded system"
-      ]
-    },
-    {
-      "canonical": "embedded systems",
-      "aliases": [
+        "embedded system",
         "embedded systems"
       ]
     },
@@ -3690,12 +3654,7 @@
     {
       "canonical": "firewall",
       "aliases": [
-        "firewall"
-      ]
-    },
-    {
-      "canonical": "firewalls",
-      "aliases": [
+        "firewall",
         "firewalls"
       ]
     },
@@ -3787,12 +3746,6 @@
       "canonical": "fota",
       "aliases": [
         "fota"
-      ]
-    },
-    {
-      "canonical": "foundation",
-      "aliases": [
-        "foundation"
       ]
     },
     {
@@ -3966,14 +3919,9 @@
       ]
     },
     {
-      "canonical": "github action",
-      "aliases": [
-        "github action"
-      ]
-    },
-    {
       "canonical": "github actions",
       "aliases": [
+        "github action",
         "github actions"
       ]
     },
@@ -4163,12 +4111,7 @@
     {
       "canonical": "google sheet",
       "aliases": [
-        "google sheet"
-      ]
-    },
-    {
-      "canonical": "google sheets",
-      "aliases": [
+        "google sheet",
         "google sheets"
       ]
     },
@@ -4500,12 +4443,6 @@
       "canonical": "http2",
       "aliases": [
         "http2"
-      ]
-    },
-    {
-      "canonical": "https",
-      "aliases": [
-        "https"
       ]
     },
     {
@@ -5384,12 +5321,7 @@
     {
       "canonical": "llm",
       "aliases": [
-        "llm"
-      ]
-    },
-    {
-      "canonical": "llms",
-      "aliases": [
+        "llm",
         "llms"
       ]
     },
@@ -5715,12 +5647,7 @@
     {
       "canonical": "message queue",
       "aliases": [
-        "message queue"
-      ]
-    },
-    {
-      "canonical": "message queues",
-      "aliases": [
+        "message queue",
         "message queues"
       ]
     },
@@ -5779,14 +5706,9 @@
       ]
     },
     {
-      "canonical": "microservice",
-      "aliases": [
-        "microservice"
-      ]
-    },
-    {
       "canonical": "microservices",
       "aliases": [
+        "microservice",
         "microservices"
       ]
     },
@@ -6723,12 +6645,7 @@
     {
       "canonical": "openai api",
       "aliases": [
-        "openai api"
-      ]
-    },
-    {
-      "canonical": "openai apis",
-      "aliases": [
+        "openai api",
         "openai apis"
       ]
     },
@@ -7282,12 +7199,7 @@
     {
       "canonical": "power app",
       "aliases": [
-        "power app"
-      ]
-    },
-    {
-      "canonical": "power apps",
-      "aliases": [
+        "power app",
         "power apps"
       ]
     },
@@ -7755,19 +7667,14 @@
     {
       "canonical": "react hook",
       "aliases": [
-        "react hook"
+        "react hook",
+        "react hooks"
       ]
     },
     {
       "canonical": "react hook form",
       "aliases": [
         "react hook form"
-      ]
-    },
-    {
-      "canonical": "react hooks",
-      "aliases": [
-        "react hooks"
       ]
     },
     {
@@ -7955,13 +7862,10 @@
       "aliases": [
         "rest",
         "rest api",
-        "restful"
-      ]
-    },
-    {
-      "canonical": "rest apis",
-      "aliases": [
-        "rest apis"
+        "rest apis",
+        "restful",
+        "restful api",
+        "restful apis"
       ]
     },
     {
@@ -7992,18 +7896,6 @@
       "canonical": "restassured",
       "aliases": [
         "restassured"
-      ]
-    },
-    {
-      "canonical": "restful api",
-      "aliases": [
-        "restful api"
-      ]
-    },
-    {
-      "canonical": "restful apis",
-      "aliases": [
-        "restful apis"
       ]
     },
     {
@@ -8562,7 +8454,8 @@
     {
       "canonical": "server",
       "aliases": [
-        "server"
+        "server",
+        "servers"
       ]
     },
     {
@@ -8584,12 +8477,6 @@
       ]
     },
     {
-      "canonical": "servers",
-      "aliases": [
-        "servers"
-      ]
-    },
-    {
       "canonical": "service mesh",
       "aliases": [
         "service mesh"
@@ -8604,12 +8491,7 @@
     {
       "canonical": "servlet",
       "aliases": [
-        "servlet"
-      ]
-    },
-    {
-      "canonical": "servlets",
-      "aliases": [
+        "servlet",
         "servlets"
       ]
     },
@@ -8670,12 +8552,7 @@
     {
       "canonical": "shell script",
       "aliases": [
-        "shell script"
-      ]
-    },
-    {
-      "canonical": "shell scripts",
-      "aliases": [
+        "shell script",
         "shell scripts"
       ]
     },
@@ -8704,14 +8581,9 @@
       ]
     },
     {
-      "canonical": "siemen",
-      "aliases": [
-        "siemen"
-      ]
-    },
-    {
       "canonical": "siemens",
       "aliases": [
+        "siemen",
         "siemens"
       ]
     },
@@ -8790,12 +8662,7 @@
     {
       "canonical": "smart contract",
       "aliases": [
-        "smart contract"
-      ]
-    },
-    {
-      "canonical": "smart contracts",
-      "aliases": [
+        "smart contract",
         "smart contracts"
       ]
     },
@@ -8862,7 +8729,8 @@
     {
       "canonical": "soc",
       "aliases": [
-        "soc"
+        "soc",
+        "socs"
       ]
     },
     {
@@ -8875,12 +8743,6 @@
       "canonical": "socket programming",
       "aliases": [
         "socket programming"
-      ]
-    },
-    {
-      "canonical": "socs",
-      "aliases": [
-        "socs"
       ]
     },
     {
@@ -8938,14 +8800,9 @@
       ]
     },
     {
-      "canonical": "solidwork",
-      "aliases": [
-        "solidwork"
-      ]
-    },
-    {
       "canonical": "solidworks",
       "aliases": [
+        "solidwork",
         "solidworks"
       ]
     },
@@ -9240,14 +9097,9 @@
       ]
     },
     {
-      "canonical": "strut",
-      "aliases": [
-        "strut"
-      ]
-    },
-    {
       "canonical": "struts",
       "aliases": [
+        "strut",
         "struts"
       ]
     },
@@ -9326,12 +9178,7 @@
     {
       "canonical": "switch",
       "aliases": [
-        "switch"
-      ]
-    },
-    {
-      "canonical": "switches",
-      "aliases": [
+        "switch",
         "switches"
       ]
     },
@@ -10435,12 +10282,7 @@
     {
       "canonical": "web api",
       "aliases": [
-        "web api"
-      ]
-    },
-    {
-      "canonical": "web apis",
-      "aliases": [
+        "web api",
         "web apis"
       ]
     },
@@ -10453,24 +10295,14 @@
     {
       "canonical": "web application",
       "aliases": [
-        "web application"
-      ]
-    },
-    {
-      "canonical": "web applications",
-      "aliases": [
+        "web application",
         "web applications"
       ]
     },
     {
       "canonical": "web service",
       "aliases": [
-        "web service"
-      ]
-    },
-    {
-      "canonical": "web services",
-      "aliases": [
+        "web service",
         "web services"
       ]
     },
@@ -10573,12 +10405,7 @@
     {
       "canonical": "websocket",
       "aliases": [
-        "websocket"
-      ]
-    },
-    {
-      "canonical": "websockets",
-      "aliases": [
+        "websocket",
         "websockets"
       ]
     },
@@ -10657,12 +10484,7 @@
     {
       "canonical": "windows form",
       "aliases": [
-        "windows form"
-      ]
-    },
-    {
-      "canonical": "windows forms",
-      "aliases": [
+        "windows form",
         "windows forms"
       ]
     },
@@ -10687,24 +10509,14 @@
     {
       "canonical": "windows service",
       "aliases": [
-        "windows service"
-      ]
-    },
-    {
-      "canonical": "windows services",
-      "aliases": [
+        "windows service",
         "windows services"
       ]
     },
     {
       "canonical": "winform",
       "aliases": [
-        "winform"
-      ]
-    },
-    {
-      "canonical": "winforms",
-      "aliases": [
+        "winform",
         "winforms"
       ]
     },

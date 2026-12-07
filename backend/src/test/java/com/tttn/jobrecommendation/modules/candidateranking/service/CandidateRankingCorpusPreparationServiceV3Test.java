@@ -33,15 +33,15 @@ class CandidateRankingCorpusPreparationServiceV3Test {
     void acceptsSubmittedReadySnapshotsWithoutExtractedTextAndCountsAllExclusions() {
         Fixture f=fixture(List.of(skill("JS"),skill("javascript"),skill("Spring Boot")));
         when(f.apps.findCandidateRankingRowsByJobId(JOB)).thenReturn(List.of(
-                row(10L,ApplicationStatus.PENDING,110L,null,"processed",List.of("JS","javascript"),"mixed",new BigDecimal(".01"),"english-spacy-v1-skills-v1",CvAnalysisStatus.READY),
-                row(11L,ApplicationStatus.REVIEWED,111L," ","processed",List.of("Spring Boot"),"unknown",BigDecimal.ONE,"english-spacy-v1-skills-v1",CvAnalysisStatus.READY),
+                row(10L,ApplicationStatus.PENDING,110L,null,"processed",List.of("JS","javascript"),"mixed",new BigDecimal(".01"),"english-spacy-v2-skills-v1",CvAnalysisStatus.READY),
+                row(11L,ApplicationStatus.REVIEWED,111L," ","processed",List.of("Spring Boot"),"unknown",BigDecimal.ONE,"english-spacy-v2-skills-v1",CvAnalysisStatus.READY),
                 row(12L,ApplicationStatus.ACCEPTED,null,null,null,null,null,null,null,null),
-                row(13L,ApplicationStatus.REJECTED,113L,"x","processed",List.of(),"en",BigDecimal.ONE,"english-spacy-v1-skills-v1",CvAnalysisStatus.READY),
+                row(13L,ApplicationStatus.REJECTED,113L,"x","processed",List.of(),"en",BigDecimal.ONE,"english-spacy-v2-skills-v1",CvAnalysisStatus.READY),
                 row(14L,ApplicationStatus.WITHDRAWN,null,null,null,null,null,null,null,null),
                 row(15L,ApplicationStatus.PENDING,null,null,null,null,null,null,null,null),
-                row(16L,ApplicationStatus.PENDING,116L,"x"," ",List.of(),"en",BigDecimal.ONE,"english-spacy-v1-skills-v1",CvAnalysisStatus.READY),
-                row(17L,ApplicationStatus.PENDING,117L,"x","processed",List.of(),null,BigDecimal.ONE,"english-spacy-v1-skills-v1",CvAnalysisStatus.READY),
-                row(18L,ApplicationStatus.PENDING,118L,"x","processed",List.of(),"en",new BigDecimal("1.1"),"english-spacy-v1-skills-v1",CvAnalysisStatus.READY),
+                row(16L,ApplicationStatus.PENDING,116L,"x"," ",List.of(),"en",BigDecimal.ONE,"english-spacy-v2-skills-v1",CvAnalysisStatus.READY),
+                row(17L,ApplicationStatus.PENDING,117L,"x","processed",List.of(),null,BigDecimal.ONE,"english-spacy-v2-skills-v1",CvAnalysisStatus.READY),
+                row(18L,ApplicationStatus.PENDING,118L,"x","processed",List.of(),"en",new BigDecimal("1.1"),"english-spacy-v2-skills-v1",CvAnalysisStatus.READY),
                 row(19L,ApplicationStatus.PENDING,119L,"x","processed",List.of(),"en",BigDecimal.ONE,"wrong",CvAnalysisStatus.READY)
         ));
         var result=f.service.prepareV3(COMPANY,JOB);

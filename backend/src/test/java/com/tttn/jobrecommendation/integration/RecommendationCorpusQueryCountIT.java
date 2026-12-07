@@ -56,7 +56,7 @@ class RecommendationCorpusQueryCountIT extends AbstractPostgresIntegrationTest {
         cvFile.setAnalysisStatus(CvAnalysisStatus.READY);
         cvFile.setLanguageCode("en");
         cvFile.setLanguageConfidence(new BigDecimal("0.9900"));
-        cvFile.setProcessingVersion("english-spacy-v1-skills-v1");
+        cvFile.setProcessingVersion("english-spacy-v2-skills-v1");
         cvFileRepository.saveAndFlush(cvFile);
         Company company = createCompany(
                 "query-count-company@example.test",
@@ -88,9 +88,11 @@ class RecommendationCorpusQueryCountIT extends AbstractPostgresIntegrationTest {
         request.setCvId(cvFile.getId());
         request.setThreshold(new BigDecimal("0.1"));
         request.setLimit(20);
-        transactionService.createProcessingRunV3(student.getUser().getId(), request);
+        var context = transactionService.createProcessingRunV3(student.getUser().getId(), request);
+        long count = statistics.getPrepareStatementCount();
+        transactionService.markFailed(context.runId(), new RuntimeException("query-count-cleanup"));
 
-        return statistics.getPrepareStatementCount();
+        return count;
     }
 
     private void addJobWithSkill(Company company, Skill skill, String title) {

@@ -132,7 +132,7 @@ describe("create run and processing behavior", () => {
 
     await user.click(screen.getByRole("button", { name: "Chạy lại" }));
 
-    await waitFor(() => expect(api.create).toHaveBeenCalledWith("42", { threshold: 0.3, primaryLimit: 30, fallbackLimit: 30 }));
+    await waitFor(() => expect(api.create).toHaveBeenCalledWith("42", { threshold: 0.1, primaryLimit: 30, fallbackLimit: 30 }));
     await waitFor(() => expect(api.run).toHaveBeenCalledWith("42", "run-new"));
   });
 

@@ -1,4 +1,4 @@
-﻿import {
+import {
   BarChart3,
   Bookmark,
   BookmarkCheck,
@@ -31,7 +31,7 @@ import { useSavedJobs } from "../../../hooks/useSavedJobs";
 import { useToast } from "../../../hooks/useToast";
 import { createAuthenticatedTabUrl } from "../../../services/auth/authService";
 import { getApiErrorMessage } from "../../../utils/apiErrors";
-import { formatNormalizedScore } from "../../shared/ranking/rankingScoreTypes";
+import { formatNormalizedScore, getEmpiricalMatchBand } from "../../shared/ranking/rankingScoreTypes";
 import { GenerationRecovery } from "../../shared/ranking/GenerationRecovery";
 import { useGenerationRecovery } from "../../shared/ranking/useGenerationRecovery";
 import { useSessionAlive } from "../../account/useSessionAlive";
@@ -464,10 +464,10 @@ export function CandidateRecommendedJobsPage() {
               onChange={(event) => updateFilter("minDisplayScore", Number(event.target.value))}
               options={[
                 { label: "Tất cả điểm", value: "0" },
+                { label: "Từ 20%", value: "20" },
+                { label: "Từ 35%", value: "35" },
                 { label: "Từ 50%", value: "50" },
                 { label: "Từ 65%", value: "65" },
-                { label: "Từ 75%", value: "75" },
-                { label: "Từ 85%", value: "85" },
               ]}
             />
             <Select
@@ -674,6 +674,7 @@ function RecommendedJobCard({
 }) {
   const unavailable = job.status === "unavailable";
   const fallback = job.rankingTier === "FALLBACK";
+  const matchBand = job.rankingTier === "PRIMARY" ? getEmpiricalMatchBand(job) : null;
   const detailPath = `/candidate/jobs/${job.id}`;
 
   return (
@@ -681,11 +682,10 @@ function RecommendedJobCard({
       <div className="grid gap-5 xl:grid-cols-[170px_minmax(0,1fr)]">
         {/* Score column */}
         <div
-          className={`flex items-center justify-between gap-4 rounded-xl border p-4 xl:block xl:self-start xl:text-center ${
-            fallback
-              ? "border-amber-200 bg-amber-50/70 text-amber-900"
-              : "border-[#D6F2EC] bg-[#F0FAF8] text-[#134B43]"
-          }`}
+          className={`flex items-center justify-between gap-4 rounded-xl border p-4 xl:block xl:self-start xl:text-center ${fallback
+            ? "border-amber-200 bg-amber-50/70 text-amber-900"
+            : "border-[#D6F2EC] bg-[#F0FAF8] text-[#134B43]"
+            }`}
         >
           <div>
             <p className="text-xs font-bold uppercase tracking-wider">{job.displayScoreLabel}</p>
@@ -734,6 +734,7 @@ function RecommendedJobCard({
             </div>
             <div className="flex flex-wrap gap-1.5">
               <StatusBadge label={job.displayTierLabel} tone={job.rankingTier === "PRIMARY" ? "success" : "warning"} />
+              {matchBand ? <StatusBadge label={matchBand.label} tone={matchBand.tone} /> : null}
               {hidden ? <StatusBadge label="Đã ẩn" tone="warning" /> : null}
               {unavailable ? <StatusBadge label="Không còn khả dụng" tone="danger" /> : null}
               <StatusBadge label={job.industry} />
@@ -822,11 +823,10 @@ function SkillGroup({
           skills.map((skill) => (
             <span
               key={skill}
-              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                tone === "success"
-                  ? "border border-[#D6F2EC] bg-[#F0FAF8] text-[#134B43]"
-                  : "border border-amber-200 bg-amber-50 text-amber-800"
-              }`}
+              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone === "success"
+                ? "border border-[#D6F2EC] bg-[#F0FAF8] text-[#134B43]"
+                : "border border-amber-200 bg-amber-50 text-amber-800"
+                }`}
             >
               {skill}
             </span>
@@ -864,6 +864,7 @@ function HideJobModal({
 }
 
 function MatchAnalysisModal({ job, onClose }: { job: CandidateRecommendedJob | null; onClose: () => void }) {
+  const matchBand = job && job.rankingTier === "PRIMARY" ? getEmpiricalMatchBand(job) : null;
   return (
     <Modal
       open={Boolean(job)}
@@ -871,9 +872,12 @@ function MatchAnalysisModal({ job, onClose }: { job: CandidateRecommendedJob | n
       onClose={onClose}
     >
       <div className="space-y-4">
-        <div>
-          <p className="text-base font-bold text-[#0C111C]">{job?.title}</p>
-          <p className="mt-0.5 text-sm font-medium text-[#52637A]">{job?.companyName}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-base font-bold text-[#0C111C]">{job?.title}</p>
+            <p className="mt-0.5 text-sm font-medium text-[#52637A]">{job?.companyName}</p>
+          </div>
+          {matchBand ? <StatusBadge label={matchBand.label} tone={matchBand.tone} /> : null}
         </div>
         <div className="grid gap-2.5 text-sm sm:grid-cols-2">
           <InfoPill label="Hạng gợi ý" value={job?.rankPosition ? `#${job.rankPosition}` : "Chưa cập nhật"} />
@@ -915,6 +919,11 @@ function MatchAnalysisModal({ job, onClose }: { job: CandidateRecommendedJob | n
             )}
           </div>
         </div>
+        {job?.rankingTier === "PRIMARY" ? (
+          <p className="rounded-xl border border-[#D6F2EC] bg-[#F0FAF8] p-3 text-xs leading-5 text-[#134B43]">
+            Match Score kết hợp 50% độ tương đồng từ vựng TF-IDF (thường đạt 15%–35% trên văn bản dài) và 50% độ phủ kỹ năng chuẩn hóa.
+          </p>
+        ) : null}
         {job?.rankingTier === "FALLBACK" ? (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">
             FALLBACK chỉ đối sánh kỹ năng. Điểm nội dung và điểm tổng thể không áp dụng; điểm này không cùng thang đo với PRIMARY.

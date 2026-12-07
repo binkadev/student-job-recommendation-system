@@ -26,9 +26,9 @@ import java.util.UUID;
 @Component
 class AiCandidateRankingV3ResponseValidator {
     static final String ALGORITHM = "tfidf-cosine-hybrid";
-    static final String VERSION = "english-global-idf-candidate-ranking-v1";
-    private static final BigDecimal TEXT_WEIGHT = new BigDecimal("0.65");
-    private static final BigDecimal SKILL_WEIGHT = new BigDecimal("0.35");
+    static final String VERSION = "english-global-idf-candidate-ranking-v2";
+    private static final BigDecimal TEXT_WEIGHT = new BigDecimal("0.50");
+    private static final BigDecimal SKILL_WEIGHT = new BigDecimal("0.50");
     private final SkillCatalogCanonicalizer canonicalizer;
     AiCandidateRankingV3ResponseValidator(SkillCatalogCanonicalizer canonicalizer) { this.canonicalizer = canonicalizer; }
 

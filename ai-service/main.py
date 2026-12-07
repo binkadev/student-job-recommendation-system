@@ -21,6 +21,7 @@ def create_app(app_runtime: AppRuntime | None = None) -> FastAPI:
     """Construct the FastAPI application wired to one validated AppRuntime."""
 
     resolved_runtime = build_runtime() if app_runtime is None else app_runtime
+    docs_enabled = resolved_runtime.enable_openapi_docs
     application = FastAPI(
         title="Job Recommendation AI Service",
         description=(
@@ -28,6 +29,9 @@ def create_app(app_runtime: AppRuntime | None = None) -> FastAPI:
             "tiered job recommendation and candidate ranking engine."
         ),
         version=RECOMMENDATION_ALGORITHM_VERSION,
+        docs_url="/docs" if docs_enabled else None,
+        redoc_url="/redoc" if docs_enabled else None,
+        openapi_url="/openapi.json" if docs_enabled else None,
     )
     install_request_context_middleware(application)
     install_error_handlers(application)
@@ -36,6 +40,9 @@ def create_app(app_runtime: AppRuntime | None = None) -> FastAPI:
     def health_check() -> dict[str, object]:
         """Liveness probe exposing active algorithm and loaded model metadata."""
 
+        bundle = resolved_runtime.get_active_bundle()
+        tfidf = bundle.tfidf_artifact
+        job_index = bundle.job_index
         return {
             "status": "ok",
             "service": "job-recommendation-ai",
@@ -44,10 +51,13 @@ def create_app(app_runtime: AppRuntime | None = None) -> FastAPI:
             "candidateRankingVersion": CANDIDATE_RANKING_ALGORITHM_VERSION,
             "processingVersion": PROCESSING_VERSION,
             "nlpModelHash": resolved_runtime.spacy_pipeline.model_hash,
-            "tfidfModelVersion": resolved_runtime.tfidf_artifact.model_version,
-            "tfidfModelSource": resolved_runtime.tfidf_artifact.source_kind,
-            "tfidfDocCount": resolved_runtime.tfidf_artifact.doc_count,
-            "tfidfVocabSize": resolved_runtime.tfidf_artifact.vocab_size,
+            "tfidfModelVersion": tfidf.model_version,
+            "tfidfModelSource": tfidf.source_kind,
+            "tfidfDocCount": tfidf.doc_count,
+            "tfidfVocabSize": tfidf.vocab_size,
+            "bundleId": bundle.bundle_id,
+            "indexVersion": None if job_index is None else job_index.index_version,
+            "jobIndexCount": 0 if job_index is None else job_index.job_count,
         }
 
     application.include_router(create_internal_router(resolved_runtime))

@@ -1,0 +1,510 @@
+{
+  "totalDocs": 19129,
+  "vocabSize": 62655,
+  "noisyTermCount": 13600,
+  "noisyTermPercent": 21.71,
+  "bucketCounts": {
+    "clean_unprotected": 47600,
+    "cv_boilerplate": 24,
+    "digit_containing": 7934,
+    "glued_punctuation": 8637,
+    "overlong_glued": 288,
+    "physical_unit": 87,
+    "pii_passport_phone_pin_reqid": 825,
+    "protected_phrase": 177,
+    "protected_skill": 1278,
+    "stopword_leak": 68,
+    "truncated_lemma_suspect": 282
+  },
+  "bucketExamples": {
+    "clean_unprotected": [
+      "aa",
+      "aaa",
+      "aaae",
+      "aaai",
+      "aabar",
+      "aabari",
+      "aabbdduull",
+      "aac",
+      "aaccaaddeemmiicc",
+      "aachen",
+      "aadaruthan",
+      "aadc",
+      "aade",
+      "aadhaar",
+      "aadhar"
+    ],
+    "cv_boilerplate": [
+      "adipiscing",
+      "amet",
+      "biodata",
+      "christian",
+      "consectetur",
+      "curriculum",
+      "declaration",
+      "dolor",
+      "elit",
+      "hindu",
+      "hobbies",
+      "hobby",
+      "ipsum",
+      "lorem",
+      "marital"
+    ],
+    "digit_containing": [
+      "0.415k",
+      "0.415kv",
+      "0.433kv",
+      "0.44k",
+      "0.48kv",
+      "0.5qualification",
+      "000.00additional",
+      "000gprs",
+      "000hr",
+      "000institute",
+      "000usd",
+      "000with",
+      "002.permanent",
+      "002.rattan",
+      "005job"
+    ],
+    "glued_punctuation": [
+      "0.415k",
+      "0.415kv",
+      "0.433kv",
+      "0.44k",
+      "0.48kv",
+      "0.5qualification",
+      "000.00additional",
+      "002.permanent",
+      "002.rattan",
+      "00861n#li",
+      "00am-5",
+      "00am-8",
+      "01-",
+      "02.sri",
+      "03.feb"
+    ],
+    "overlong_glued": [
+      "3dsceneswithpolygonallyrenderedobject",
+      "aaddmmiinniissttrraattiioonn",
+      "abdulkadir90123responsibilities",
+      "abilitiesandpersonalskillswhilebee",
+      "absolutesenseofintegrityand",
+      "academic--------------------------------------------------",
+      "achievedrapidgrowthonworkaswellasremuneration",
+      "addedanotherlayerofabstractiontotheexistingstructure",
+      "advisinganundergraduateinternin",
+      "advisorsasperthecorporatestrategy",
+      "afewotherschedulingalternativessuchasdynamiccoschedule",
+      "aflexiblepavementisdesignbasedon",
+      "agreedontheneedforthesetoolstohaveacommonlanguageforspecifying3dscene",
+      "allaspectsofvirtualworlddisplay",
+      "analyzedthecommunicationpropertiesofsharedmemoryanddistributedmemoryapplication"
+    ],
+    "physical_unit": [
+      "0.415kv",
+      "0.433kv",
+      "0.48kv",
+      "1.7mw",
+      "1000kw",
+      "100kva",
+      "100kw",
+      "110kv",
+      "113kva",
+      "115kv",
+      "11kv",
+      "11kw",
+      "125mw",
+      "12mw",
+      "13.8kv"
+    ],
+    "pii_passport_phone_pin_reqid": [
+      "02111987male",
+      "0726576411c",
+      "08445105199vocational",
+      "09978297111academic",
+      "20082011international",
+      "7488305425contact",
+      "83931888perfect",
+      "8851018162website",
+      "9099039845address",
+      "914172245480shift",
+      "914466764000shift",
+      "9311380077it",
+      "9311380077meete",
+      "9311380077responde",
+      "9311529770provide"
+    ],
+    "protected_phrase": [
+      ".net_developer",
+      "account_executive",
+      "ai/ml_engineer",
+      "ai_engineer",
+      "analytics_engineer",
+      "android_developer",
+      "android_engineer",
+      "android_software_engineer",
+      "ansible_development_engineer",
+      "application_developer",
+      "application_engineer",
+      "artificial_intelligence_researcher",
+      "automation_engineer",
+      "automation_test",
+      "automation_tester"
+    ],
+    "protected_skill": [
+      ".net",
+      ".net_core",
+      ".net_framework",
+      ".net_mvc",
+      "1password",
+      "3d_game",
+      "3d_modeling",
+      "3ds_max",
+      "a/b_testing",
+      "abap",
+      "abb",
+      "account_management",
+      "accounting",
+      "acf",
+      "acronis"
+    ],
+    "stopword_leak": [
+      "all",
+      "amount",
+      "an",
+      "are",
+      "at",
+      "back",
+      "being",
+      "bottom",
+      "ca",
+      "call",
+      "do",
+      "down",
+      "due",
+      "empty",
+      "everyone"
+    ],
+    "truncated_lemma_suspect": [
+      "09worke",
+      "1.maintaine",
+      "1.worke",
+      "12worke",
+      "14.maintaine",
+      "2.maintaine",
+      "2worke",
+      "3.maintaine",
+      "3.worke",
+      "4.maintaine",
+      "4.worke",
+      "5.maintaine",
+      "5.worke",
+      "6.worke",
+      "8.maintaine"
+    ]
+  },
+  "dfHistogram": {
+    "df=1": 23136,
+    "df=2": 13393,
+    "df=3": 5310,
+    "df=4": 3730,
+    "df=5..9": 6305,
+    "df=10..49": 6283,
+    "df>=50": 4498
+  },
+  "projectedVocabByMinDf": {
+    "2": {
+      "total": 39604,
+      "protected": 1455,
+      "cleanUnprotected": 30657,
+      "noisyUnprotected": 7492
+    },
+    "3": {
+      "total": 26297,
+      "protected": 1455,
+      "cleanUnprotected": 21175,
+      "noisyUnprotected": 3667
+    },
+    "5": {
+      "total": 17387,
+      "protected": 1455,
+      "cleanUnprotected": 14429,
+      "noisyUnprotected": 1503
+    },
+    "8": {
+      "total": 12817,
+      "protected": 1455,
+      "cleanUnprotected": 10564,
+      "noisyUnprotected": 798
+    },
+    "10": {
+      "total": 11255,
+      "protected": 1455,
+      "cleanUnprotected": 9206,
+      "noisyUnprotected": 594
+    },
+    "15": {
+      "total": 9135,
+      "protected": 1455,
+      "cleanUnprotected": 7305,
+      "noisyUnprotected": 375
+    }
+  },
+  "topHighIdfNoise": [
+    {
+      "term": "0.415k",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "glued_punctuation",
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "0.415kv",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "glued_punctuation",
+        "digit_containing",
+        "physical_unit"
+      ]
+    },
+    {
+      "term": "0.44k",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "glued_punctuation",
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "000gprs",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "000institute",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "000usd",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "000with",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "005job",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "007w9",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "007yp1great",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "00p",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "01dec",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "01location",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "01oct",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "01sslcnn",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "01year",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "02.sri",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "glued_punctuation",
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "03.feb",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "glued_punctuation",
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "03.s.subrah",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "glued_punctuation",
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "03dcethe",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "05bhawan",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "06s.subrah",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "glued_punctuation",
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "0726576411c",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing",
+        "pii_passport_phone_pin_reqid"
+      ]
+    },
+    {
+      "term": "0817n-",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "glued_punctuation",
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "08own",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "09978297111academic",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing",
+        "pii_passport_phone_pin_reqid"
+      ]
+    },
+    {
+      "term": "09worke",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing",
+        "truncated_lemma_suspect"
+      ]
+    },
+    {
+      "term": "0b013e328357ea4",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "0immediate",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "digit_containing"
+      ]
+    },
+    {
+      "term": "1-",
+      "df": 1,
+      "idf": 10.1659,
+      "buckets": [
+        "glued_punctuation",
+        "digit_containing"
+      ]
+    }
+  ]
+}

@@ -49,6 +49,32 @@ export function getScorePresentation(result: Pick<RankingScoreFields, "rankingTi
   } as const;
 }
 
+export interface EmpiricalMatchBand {
+  label: string;
+  tone: "success" | "neutral" | "warning";
+}
+
+export function getEmpiricalMatchBand(
+  result: Pick<RankingScoreFields, "rankingTier" | "overallScore" | "skillScore">,
+): EmpiricalMatchBand | null {
+  if (result.rankingTier === "PRIMARY") {
+    const score = result.overallScore;
+    if (score == null || !Number.isFinite(score) || score < 0 || score > 1) {
+      return null;
+    }
+    if (score >= 0.5) return { label: "Rất phù hợp", tone: "success" };
+    if (score >= 0.35) return { label: "Phù hợp khá", tone: "success" };
+    if (score >= 0.2) return { label: "Phù hợp tiềm năng", tone: "neutral" };
+    return { label: "Khớp cơ bản", tone: "warning" };
+  }
+
+  if (result.rankingTier === "FALLBACK") {
+    return { label: "Đối sánh kỹ năng", tone: "warning" };
+  }
+
+  return null;
+}
+
 export function normalizeRankingTier(value?: string | null): RankingTier | null {
   if (value === "PRIMARY" || value === "FALLBACK") return value;
   return null;

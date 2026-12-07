@@ -132,7 +132,11 @@ class CvParsingService:
         if not preprocessing.processed_text:
             raise unprocessable_document_error()
 
-        skills = self.skill_extractor.extract(raw_text, limit=200)
+        skills = await run_in_threadpool(
+            self.skill_extractor.extract,
+            raw_text,
+            limit=200,
+        )
         warnings = [] if skills else ["NO_CANONICAL_SKILLS_FOUND"]
         return CvParseResponse(
             rawText=raw_text,

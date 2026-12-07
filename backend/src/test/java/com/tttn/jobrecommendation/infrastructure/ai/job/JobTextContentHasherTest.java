@@ -87,4 +87,21 @@ class JobTextContentHasherTest {
                 .build();
         assertThat(JobTextContentHasher.hasFreshSnapshot(oldVersion)).isFalse();
     }
+
+    @Test
+    void skillsSha256MatchesPythonGoldenVectors() {
+        assertThat(JobTextContentHasher.skillsSha256(java.util.List.of()))
+                .isEqualTo("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+        assertThat(JobTextContentHasher.skillsSha256(null))
+                .isEqualTo("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+
+        // Order-independent and deduplicated, identical to Python compute_skills_hash
+        String expected = JobTextContentHasher.skillsSha256(
+                java.util.List.of("c++", "docker", "java", "spring boot")
+        );
+        assertThat(JobTextContentHasher.skillsSha256(
+                java.util.List.of("spring boot", "java", "docker", "c++", "java")
+        )).isEqualTo(expected);
+        assertThat(expected).hasSize(64);
+    }
 }

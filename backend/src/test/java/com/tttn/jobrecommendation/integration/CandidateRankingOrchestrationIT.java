@@ -134,7 +134,7 @@ class CandidateRankingOrchestrationIT extends AbstractPostgresIntegrationTest {
         CandidateRankingRun run = runRepository.findById(runId).orElseThrow();
         assertThat(run.getStatus()).isEqualTo(RecommendationRunStatus.SUCCESS);
         assertThat(run.getAlgorithm()).isEqualTo("tfidf-cosine-hybrid");
-        assertThat(run.getAlgorithmVersion()).isEqualTo("english-global-idf-candidate-ranking-v1");
+        assertThat(run.getAlgorithmVersion()).isEqualTo("english-global-idf-candidate-ranking-v2");
         assertThat(run.getFinishedAt()).isNotNull();
 
         List<CandidateRankingResult> results = resultRepository.findByRunIdOrderByRankPositionAsc(runId);
@@ -241,7 +241,7 @@ class CandidateRankingOrchestrationIT extends AbstractPostgresIntegrationTest {
             return new AiCandidateRankingV3Response(
                     UUID.randomUUID(),
                     "tfidf-cosine-hybrid",
-                    "english-global-idf-candidate-ranking-v1",
+                    "english-global-idf-candidate-ranking-v2",
                     validResponse(request, false).results()
             );
         });
@@ -603,7 +603,7 @@ class CandidateRankingOrchestrationIT extends AbstractPostgresIntegrationTest {
         cv.setAnalysisStatus(CvAnalysisStatus.READY);
         cv.setLanguageCode("en");
         cv.setLanguageConfidence(new BigDecimal("0.9900"));
-        cv.setProcessingVersion("english-spacy-v1-skills-v1");
+        cv.setProcessingVersion("english-spacy-v2-skills-v1");
         cv.setAnalyzedAt(LocalDateTime.of(2026, 8, 1, 10, 0).plusMinutes(minuteOffset));
         return cvFileRepository.saveAndFlush(cv);
     }
@@ -636,7 +636,7 @@ class CandidateRankingOrchestrationIT extends AbstractPostgresIntegrationTest {
         return new AiCandidateRankingV3Response(
                 request.requestId(),
                 "tfidf-cosine-hybrid",
-                "english-global-idf-candidate-ranking-v1",
+                "english-global-idf-candidate-ranking-v2",
                 List.copyOf(results)
         );
     }
@@ -644,7 +644,7 @@ class CandidateRankingOrchestrationIT extends AbstractPostgresIntegrationTest {
     private ValidatedCandidateRankingV3Response emptyValidatedResponse() {
         return new ValidatedCandidateRankingV3Response(
                 "tfidf-cosine-hybrid",
-                "english-global-idf-candidate-ranking-v1",
+                "english-global-idf-candidate-ranking-v2",
                 List.of()
         );
     }

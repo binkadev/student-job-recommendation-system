@@ -47,8 +47,21 @@ describe("Student V3 score presentation", () => {
     expect(screen.getByText("Thứ hạng #8")).toBeInTheDocument();
     expect(screen.getByText("#3 trong nhóm PRIMARY")).toBeInTheDocument();
     expect(screen.getByText("#5 trong nhóm FALLBACK")).toBeInTheDocument();
+    expect(screen.getByText("Phù hợp khá")).toBeInTheDocument();
     expect(screen.getByText("Mức đáp ứng kỹ năng")).toBeInTheDocument();
     expect(screen.getByText(/Không so sánh trực tiếp điểm giữa hai nhóm/)).toBeInTheDocument();
+    const minScoreSelect = screen.getByLabelText("Điểm hiển thị tối thiểu") as HTMLSelectElement;
+    expect(Array.from(minScoreSelect.options).map((option) => option.value)).toEqual(["0", "20", "35", "50", "65"]);
+  });
+
+  it("shows transparent hybrid 50/50 TF-IDF explanation and empirical badge for PRIMARY modal", async () => {
+    vi.mocked(getRecommendedJobs).mockResolvedValue([makeJob(false)]);
+    const user = userEvent.setup();
+    render(<MemoryRouter><CandidateRecommendedJobsPage /></MemoryRouter>);
+    await user.click(await screen.findByRole("button", { name: "Xem phân tích" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("Phù hợp khá")).toBeInTheDocument();
+    expect(dialog.getByText(/50% độ tương đồng từ vựng TF-IDF/)).toBeInTheDocument();
   });
 
   it("shows unavailable overall/text scores, matched/missing skills and explanation for FALLBACK", async () => {

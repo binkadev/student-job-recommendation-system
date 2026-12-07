@@ -36,7 +36,12 @@ from nlp.english_pipeline import (
 )
 from nlp.job_document import format_job_source_text, parse_job_document
 from nlp.language_detector import detect_language
-from nlp.skill_canonicalizer import load_skill_catalog
+from nlp.skill_canonicalizer import compute_catalog_file_hash, load_skill_catalog
+from offline.build_job_index import (
+    build_job_index_from_rows,
+    fetch_indexable_jobs_from_postgres,
+    write_release_bundle_atomically,
+)
 from offline.build_spacy_model import (
     _load_domain_phrases,
     canonical_to_entity_id,
@@ -54,6 +59,7 @@ from offline.tfidf_hydrator import (
     DEFAULT_NGRAM_RANGE,
     build_artifact_payload,
     hydrate_tfidf_vectorizer,
+    resolve_adaptive_min_df,
     write_artifact_atomically,
 )
 from schemas.common import LanguageCode
@@ -460,6 +466,7 @@ def run_training(
     min_df: int | None = None,
     max_df_fraction: float = DEFAULT_MAX_DF_FRACTION,
     max_features: int = DEFAULT_MAX_FEATURES,
+    skip_job_index: bool = False,
 ) -> dict[str, object]:
     """Execute one incremental or bootstrap Global IDF training cycle."""
 
@@ -508,7 +515,7 @@ def run_training(
         term_df = store.read_term_df()
 
     effective_min_df = (
-        min_df if min_df is not None else (2 if total_docs >= 50 else 1)
+        min_df if min_df is not None else resolve_adaptive_min_df(total_docs)
     )
     vectorizer = hydrate_tfidf_vectorizer(
         total_docs=total_docs,
@@ -525,11 +532,38 @@ def run_training(
         nlp_model_hash=pipeline.model_hash,
         bootstrap_doc_count=bootstrap_count,
         live_doc_count=live_count,
+        min_df=effective_min_df,
+        max_df_fraction=max_df_fraction,
     )
-    write_artifact_atomically(payload=payload, output_path=output_path)
+    index_version: str | None = None
+    indexed_job_count = 0
+    bundle_dir: Path | None = None
+    if database_url and not skip_job_index:
+        catalog = load_skill_catalog(catalog_path)
+        indexable_rows = fetch_indexable_jobs_from_postgres(database_url)
+        job_index_data = build_job_index_from_rows(
+            indexable_rows,
+            vectorizer=vectorizer,
+            tfidf_model_version=str(payload["modelVersion"]),
+            nlp_model_hash=pipeline.model_hash,
+            catalog=catalog,
+            skill_catalog_hash=compute_catalog_file_hash(catalog_path),
+        )
+        bundle_dir = write_release_bundle_atomically(
+            models_dir=output_path.parent,
+            tfidf_payload=payload,
+            job_index_data=job_index_data,
+        )
+        index_version = job_index_data.index_version
+        indexed_job_count = int(job_index_data.metadata["jobCount"])
+    else:
+        write_artifact_atomically(payload=payload, output_path=output_path)
 
     return {
         "modelVersion": payload["modelVersion"],
+        "indexVersion": index_version,
+        "indexedJobCount": indexed_job_count,
+        "bundleDir": None if bundle_dir is None else str(bundle_dir),
         "docCount": total_docs,
         "bootstrapDocCount": bootstrap_count,
         "liveDocCount": live_count,
@@ -620,6 +654,11 @@ def main(arguments: Sequence[str] | None = None) -> int:
         type=int,
         default=DEFAULT_MAX_FEATURES,
     )
+    parser.add_argument(
+        "--skip-job-index",
+        action="store_true",
+        help="Export only flat tfidf_model.pkl without building CSR job_index.npz release bundle",
+    )
 
     args = parser.parse_args(arguments)
     summary = run_training(
@@ -637,12 +676,14 @@ def main(arguments: Sequence[str] | None = None) -> int:
         min_df=args.min_df,
         max_df_fraction=args.max_df_fraction,
         max_features=args.max_features,
+        skip_job_index=args.skip_job_index,
     )
     print(
         "Global IDF artifact exported: "
         f"version={summary['modelVersion']} docs={summary['docCount']} "
         f"(bootstrap={summary['bootstrapDocCount']}, live={summary['liveDocCount']}) "
-        f"vocab={summary['vocabSize']} path={summary['outputPath']}"
+        f"vocab={summary['vocabSize']} indexVersion={summary['indexVersion']} "
+        f"indexedJobs={summary['indexedJobCount']} path={summary['outputPath']}"
     )
     return 0
 

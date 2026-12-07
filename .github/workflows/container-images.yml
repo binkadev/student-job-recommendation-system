@@ -43,11 +43,13 @@ jobs:
             image_suffix: backend
             context: ./backend
             dockerfile: ./backend/Dockerfile
+            target: runtime
             cache_scope: backend-image
           - display_name: AI Service
             image_suffix: ai-service
             context: ./ai-service
             dockerfile: ./ai-service/Dockerfile
+            target: runtime
             cache_scope: ai-service-image
 
     steps:
@@ -87,6 +89,7 @@ jobs:
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
           platforms: linux/amd64
           pull: true
           push: ${{ github.event_name == 'push' }}

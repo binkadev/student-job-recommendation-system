@@ -116,7 +116,6 @@ class EligibleJobCorpusV3BuilderTest {
         when(jobs.findTopCandidateJobIdsForRecommendation(
                 eq(today),
                 eq(List.of("java", "javascript")),
-                eq("java|spring|boot|net|ci|cd"),
                 eq(2)
         )).thenReturn(List.of(20L, 10L));
         when(jobs.findWithCompanyByIdIn(List.of(20L, 10L))).thenReturn(List.of(staleJob, freshJob));
@@ -137,16 +136,6 @@ class EligibleJobCorpusV3BuilderTest {
         assertThat(corpus.jobs().get(1).text()).contains("SKILLS:\npython");
         assertThat(corpus.jobs().get(1).processedText()).isNull();
         verify(jobs, never()).findEligibleForRecommendation(JobStatus.ACTIVE, CompanyStatus.VERIFIED, today);
-    }
-
-    @Test
-    void sanitizesFtsOrQuerySafelyAcrossSpecialTokensAndEmptyInputs() {
-        assertThat(EligibleJobCorpusV3Builder.buildSanitizedFtsOrQuery("c++ .net ci/cd java spring_boot a"))
-                .isEqualTo("net|ci|cd|java|spring|boot");
-        assertThat(EligibleJobCorpusV3Builder.buildSanitizedFtsOrQuery("c++ ? ! a | & ( )"))
-                .isEmpty();
-        assertThat(EligibleJobCorpusV3Builder.buildSanitizedFtsOrQuery(null))
-                .isEmpty();
     }
 
     private JobSkill jobSkill(Job job, String name) {

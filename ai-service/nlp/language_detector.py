@@ -8,6 +8,7 @@ import unicodedata
 from schemas.common import LanguageCode
 
 from .job_document import parse_job_document
+from .text_sanitizer import sanitize_mojibake_and_controls
 
 
 # Fixed natural-language English evidence only. Technical and product names
@@ -191,9 +192,10 @@ class LanguageDetection:
 
 
 def _sanitize_language_evidence(text: str) -> str:
+    sanitized = sanitize_mojibake_and_controls(text)
     normalized = unicodedata.normalize(
         "NFC",
-        text.replace("\r\n", "\n").replace("\r", "\n"),
+        sanitized.replace("\r\n", "\n").replace("\r", "\n"),
     ).casefold()
     without_urls = _URL_PATTERN.sub(" ", normalized)
     without_emails = _EMAIL_PATTERN.sub(" ", without_urls)

@@ -17,10 +17,13 @@ import com.tttn.jobrecommendation.modules.recommendation.repository.Recommendati
 import com.tttn.jobrecommendation.modules.student.entity.Student;
 import com.tttn.jobrecommendation.modules.student.repository.StudentRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -35,6 +38,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class CvServiceImpl implements CvService {
 
@@ -82,34 +86,52 @@ public class CvServiceImpl implements CvService {
             throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR, "Failed to store CV file");
         }
 
-        if (active) {
-            cvFileRepository.deactivateActiveCvFiles(student.getId());
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_ROLLED_BACK) {
+                        deleteUploadedFileQuietly(targetPath);
+                    }
+                }
+            });
         }
 
-        String relativeFilePath = RELATIVE_CV_PATH_PREFIX + "/" + storedFileName;
-        CvFile cvFile = CvFile.builder()
-                .student(student)
-                .fileName(originalFileName)
-                .originalFileName(originalFileName)
-                .storedFileName(storedFileName)
-                .fileUrl(relativeFilePath)
-                .filePath(relativeFilePath)
-                .contentType(resolveContentType(file, extension))
-                .fileSize(file.getSize())
-                .extractedText(null)
-                .processedText(null)
-                .extractedSkills(List.of())
-                .analysisStatus(CvAnalysisStatus.NOT_READY)
-                .analysisError(null)
-                .languageCode(null)
-                .languageConfidence(null)
-                .processingVersion(null)
-                .analysisWarnings(List.of())
-                .analyzedAt(null)
-                .active(active)
-                .build();
+        try {
+            if (active) {
+                cvFileRepository.deactivateActiveCvFiles(student.getId());
+            }
 
-        return cvFileMapper.toCvFileResponse(cvFileRepository.save(cvFile), true);
+            String relativeFilePath = RELATIVE_CV_PATH_PREFIX + "/" + storedFileName;
+            CvFile cvFile = CvFile.builder()
+                    .student(student)
+                    .fileName(originalFileName)
+                    .originalFileName(originalFileName)
+                    .storedFileName(storedFileName)
+                    .fileUrl(relativeFilePath)
+                    .filePath(relativeFilePath)
+                    .contentType(resolveContentType(file, extension))
+                    .fileSize(file.getSize())
+                    .extractedText(null)
+                    .processedText(null)
+                    .extractedSkills(List.of())
+                    .analysisStatus(CvAnalysisStatus.NOT_READY)
+                    .analysisError(null)
+                    .languageCode(null)
+                    .languageConfidence(null)
+                    .processingVersion(null)
+                    .analysisWarnings(List.of())
+                    .analyzedAt(null)
+                    .active(active)
+                    .build();
+
+            return cvFileMapper.toCvFileResponse(cvFileRepository.save(cvFile), true);
+        } catch (RuntimeException exception) {
+            if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+                deleteUploadedFileQuietly(targetPath);
+            }
+            throw exception;
+        }
     }
 
     @Override
@@ -165,7 +187,31 @@ public class CvServiceImpl implements CvService {
             throw new AppException(ErrorCode.CV_IN_USE);
         }
 
-        cvStorageService.delete(cvFile);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_COMMITTED) {
+                        try {
+                            cvStorageService.delete(cvFile);
+                        } catch (RuntimeException ex) {
+                            log.warn("Deferred CV physical file cleanup failed for cvId={}: {}",
+                                    cvFile.getId(), ex.getMessage());
+                        }
+                    }
+                }
+            });
+        } else {
+            cvStorageService.delete(cvFile);
+        }
+    }
+
+    private void deleteUploadedFileQuietly(Path targetPath) {
+        try {
+            Files.deleteIfExists(targetPath);
+        } catch (IOException ex) {
+            log.warn("Failed to remove rolled-back CV upload at {}", targetPath.getFileName());
+        }
     }
 
     @Override

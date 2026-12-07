@@ -16,10 +16,19 @@ from schemas.job_preprocessing import (
     JobPreprocessRequest,
     JobPreprocessResponse,
 )
-from schemas.recommendation import RecommendationRequest, RecommendationResponse
+from schemas.recommendation import (
+    IndexedRecommendationRequest,
+    JobIndexManifestResponse,
+    RecommendationRequest,
+    RecommendationResponse,
+)
 from services.candidate_ranking_service import rank_candidate_request
 from services.job_preprocessing_service import preprocess_jobs
-from services.recommendation_service import recommend_students
+from services.recommendation_service import (
+    get_job_index_manifest,
+    recommend_students,
+    recommend_students_indexed,
+)
 from services.runtime import AppRuntime
 
 from .dependencies import (
@@ -36,6 +45,14 @@ _CV_ERROR_RESPONSES = {
 _RECOMMENDATION_ERROR_RESPONSES = {
     status_code: {"model": ErrorResponse}
     for status_code in (401, 422, 500)
+}
+_INDEXED_RECOMMENDATION_ERROR_RESPONSES = {
+    status_code: {"model": ErrorResponse}
+    for status_code in (401, 409, 422, 500)
+}
+_MANIFEST_ERROR_RESPONSES = {
+    status_code: {"model": ErrorResponse}
+    for status_code in (401, 500)
 }
 _CANDIDATE_RANKING_ERROR_RESPONSES = {
     status_code: {"model": ErrorResponse}
@@ -72,6 +89,20 @@ def create_internal_router(runtime: AppRuntime) -> APIRouter:
         except Exception as error:
             raise internal_error() from error
 
+    @router.get(
+        "/job-index/manifest",
+        response_model=JobIndexManifestResponse,
+        responses=_MANIFEST_ERROR_RESPONSES,
+    )
+    def job_index_manifest() -> JobIndexManifestResponse:
+        try:
+            bundle = runtime.get_active_bundle(force_check=True)
+            return get_job_index_manifest(bundle)
+        except ApiError:
+            raise
+        except Exception as error:
+            raise internal_error() from error
+
     @router.post(
         "/recommendations",
         response_model=RecommendationResponse,
@@ -81,10 +112,38 @@ def create_internal_router(runtime: AppRuntime) -> APIRouter:
         request: RecommendationRequest,
     ) -> RecommendationResponse:
         try:
+            bundle = runtime.get_active_bundle()
             return recommend_students(
                 request,
                 spacy_pipeline=runtime.spacy_pipeline,
-                tfidf_artifact=runtime.tfidf_artifact,
+                tfidf_artifact=bundle.tfidf_artifact,
+                catalog=runtime.catalog,
+            )
+        except ApiError:
+            raise
+        except Exception as error:
+            raise internal_error() from error
+
+    @router.post(
+        "/recommendations/indexed",
+        response_model=RecommendationResponse,
+        responses=_INDEXED_RECOMMENDATION_ERROR_RESPONSES,
+    )
+    def recommendations_indexed(
+        request: IndexedRecommendationRequest,
+    ) -> RecommendationResponse:
+        try:
+            bundle = runtime.get_active_bundle()
+            if (
+                bundle.job_index is None
+                or bundle.job_index.index_version != request.expectedIndexVersion
+            ):
+                bundle = runtime.get_active_bundle(force_check=True)
+            return recommend_students_indexed(
+                request,
+                spacy_pipeline=runtime.spacy_pipeline,
+                tfidf_artifact=bundle.tfidf_artifact,
+                job_index=bundle.job_index,
                 catalog=runtime.catalog,
             )
         except ApiError:
@@ -109,10 +168,11 @@ def create_internal_router(runtime: AppRuntime) -> APIRouter:
         ),
     ) -> CandidateRankingResponse:
         try:
+            bundle = runtime.get_active_bundle()
             return rank_candidate_request(
                 request,
                 spacy_pipeline=runtime.spacy_pipeline,
-                tfidf_artifact=runtime.tfidf_artifact,
+                tfidf_artifact=bundle.tfidf_artifact,
                 catalog=runtime.catalog,
             )
         except ApiError:

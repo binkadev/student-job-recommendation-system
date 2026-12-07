@@ -34,6 +34,22 @@ DEFAULT_MAX_FEATURES = 50_000
 DEFAULT_MAX_DF_FRACTION = 0.95
 
 
+def resolve_adaptive_min_df(total_docs: int) -> int:
+    """Compute corpus-scaled min_df for unprotected terms (protected terms exempt).
+
+    - Bootstrap / tiny corpora (< 50 docs): 1
+    - Small corpora (50..999 docs): 2
+    - Production corpora (>= 1,000 docs): clamp(round(0.0005 * N), 5, 15)
+      (= 10 at N = 19,127).
+    """
+
+    if total_docs < 50:
+        return 1
+    if total_docs < 1_000:
+        return 2
+    return max(5, min(15, round(0.0005 * total_docs)))
+
+
 def select_vocabulary(
     *,
     total_docs: int,
@@ -156,6 +172,8 @@ def build_artifact_payload(
     nlp_model_hash: str,
     bootstrap_doc_count: int = 0,
     live_doc_count: int = 0,
+    min_df: int | None = None,
+    max_df_fraction: float | None = None,
     trained_at: str | None = None,
 ) -> dict[str, object]:
     """Wrap the hydrated TfidfVectorizer in a versioned metadata envelope."""
@@ -172,7 +190,7 @@ def build_artifact_payload(
     compact_ts = timestamp.replace("-", "").replace(":", "").replace("+00:00", "Z")
     model_version = f"global-idf-{compact_ts}-{vocab_hash[:8]}"
 
-    return {
+    payload: dict[str, object] = {
         "formatVersion": ARTIFACT_FORMAT_VERSION,
         "modelVersion": model_version,
         "trainedAt": timestamp,
@@ -188,6 +206,11 @@ def build_artifact_payload(
         "sublinearTf": bool(vectorizer.sublinear_tf),
         "vectorizer": vectorizer,
     }
+    if min_df is not None:
+        payload["minDf"] = int(min_df)
+    if max_df_fraction is not None:
+        payload["maxDfFraction"] = float(max_df_fraction)
+    return payload
 
 
 def write_artifact_atomically(
@@ -235,6 +258,7 @@ __all__ = [
     "DEFAULT_NGRAM_RANGE",
     "build_artifact_payload",
     "hydrate_tfidf_vectorizer",
+    "resolve_adaptive_min_df",
     "select_vocabulary",
     "write_artifact_atomically",
 ]

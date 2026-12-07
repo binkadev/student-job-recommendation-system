@@ -21,7 +21,30 @@ _CONVENTIONAL_SHORT_ALIASES: dict[str, tuple[str, ...]] = {
     "ts": ("TS",),
     "tf": ("TF",),
     "rest": ("REST",),
+    "am": ("AM",),
+    "can": ("CAN",),
+    "his": ("HIS",),
+    "was": ("WAS",),
+    "less": ("LESS", "Less"),
+    "make": ("Make", "MAKE"),
+    "ad": ("AD",),
+    "ar": ("AR",),
+    "av": ("AV",),
+    "bi": ("BI",),
+    "qa": ("QA",),
+    "mac": ("Mac", "MAC"),
+    "ice": ("ICE",),
+    "lin": ("LIN",),
+    "pal": ("PAL",),
 }
+_URL_PATTERN = re.compile(
+    r"(?<!\w)(?:[a-z][a-z0-9+.-]*://|mailto:|www\.)\S+",
+    flags=re.IGNORECASE,
+)
+_EMAIL_PATTERN = re.compile(
+    r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+(?![\w-])",
+    flags=re.UNICODE,
+)
 
 
 class SkillApiClient(Protocol):
@@ -35,7 +58,9 @@ class SkillApiClient(Protocol):
 
 
 def _normalize_text(text: str) -> str:
-    normalized = unicodedata.normalize("NFC", text)
+    without_urls = _URL_PATTERN.sub(" ", text)
+    without_pii = _EMAIL_PATTERN.sub(" ", without_urls)
+    normalized = unicodedata.normalize("NFC", without_pii)
     normalized = " ".join(normalized.split())
     return unicodedata.normalize("NFC", normalized)
 

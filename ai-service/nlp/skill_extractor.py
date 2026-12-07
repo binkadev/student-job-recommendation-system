@@ -7,6 +7,10 @@ import re
 import unicodedata
 
 from .skill_canonicalizer import SkillCatalog, normalize_skill
+from .text_sanitizer import (
+    sanitize_mojibake_and_controls,
+    strip_urls_and_emails,
+)
 
 
 _MAX_EXTRACTED_SKILLS = 200
@@ -20,6 +24,23 @@ _CONVENTIONAL_SHORT_ALIASES = {
     "ts": ("TS",),
     "tf": ("TF",),
     "rest": ("REST",),
+    # Guard stopword & high-collision short English aliases in skill_catalog.v1.json
+    # so ordinary lowercase prose never triggers spurious SKILL matches.
+    "am": ("AM",),
+    "can": ("CAN",),
+    "his": ("HIS",),
+    "was": ("WAS",),
+    "less": ("LESS", "Less"),
+    "make": ("Make", "MAKE"),
+    "ad": ("AD",),
+    "ar": ("AR",),
+    "av": ("AV",),
+    "bi": ("BI",),
+    "qa": ("QA",),
+    "mac": ("Mac", "MAC"),
+    "ice": ("ICE",),
+    "lin": ("LIN",),
+    "pal": ("PAL",),
 }
 
 
@@ -151,6 +172,8 @@ def _compile_pattern(
 
 
 def _normalize_text(text: str) -> str:
-    normalized = unicodedata.normalize("NFC", text)
+    sanitized = sanitize_mojibake_and_controls(text)
+    without_pii = strip_urls_and_emails(sanitized)
+    normalized = unicodedata.normalize("NFC", without_pii)
     normalized = " ".join(normalized.split())
     return unicodedata.normalize("NFC", normalized)

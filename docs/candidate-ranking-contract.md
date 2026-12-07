@@ -379,7 +379,7 @@ AI retains the current bilingual V2 scoring semantics.
 For a same-language CV/Job pair with declared Job skills:
 
 ```text
-score = 0.65 * textScore + 0.35 * skillScore
+score = 0.50 * textScore + 0.50 * skillScore
 ```
 
 For a same-language pair without declared Job skills:
@@ -435,7 +435,7 @@ one, and persists that ordering.
 
 AI response score components are projected to scale `8` with `HALF_UP`
 rounding. For same-language results with declared Job skills, Backend projects
-`0.65 * returnedTextScore + 0.35 * returnedSkillScore` to that same scale and
+`0.50 * returnedTextScore + 0.50 * returnedSkillScore` to that same scale and
 accepts an absolute difference from the returned score of at most
 `0.00000001`, the maximum one-unit double-rounding discrepancy. Non-weighted
 branches require exact numeric score equality, and the expected canonical

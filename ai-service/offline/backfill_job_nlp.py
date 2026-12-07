@@ -17,6 +17,7 @@ from core.constants import LANGUAGE_CONFIDENCE_THRESHOLD, PROCESSING_VERSION
 from nlp.english_pipeline import LoadedSpacyPipeline, load_compiled_spacy_pipeline, tokenize_english
 from nlp.job_document import compute_job_content_hash, format_job_source_text, parse_job_document
 from nlp.language_detector import detect_language
+from nlp.skill_canonicalizer import compute_skills_hash, load_default_catalog
 from schemas.common import LanguageCode
 
 
@@ -92,6 +93,7 @@ def run_backfill(
             "status = 'ACTIVE' AND ("
             "processing_version IS DISTINCT FROM %s "
             "OR content_hash IS NULL "
+            "OR skills_hash IS NULL "
             "OR language_code IS NULL "
             "OR language_confidence IS NULL)"
         )
@@ -117,6 +119,7 @@ def run_backfill(
             "elapsedSeconds": 0.0,
         }
 
+    catalog = load_default_catalog()
     processed = 0
     en_ready = 0
     non_en_fallback = 0
@@ -164,6 +167,24 @@ def run_backfill(
                 break
 
             last_id = rows[-1][0]
+            batch_ids = [row[0] for row in rows]
+            skills_by_job: dict[int, list[str]] = {}
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT js.job_id,
+                           COALESCE(NULLIF(BTRIM(s.normalized_name), ''), s.name)
+                    FROM job_skills js
+                    JOIN skills s ON s.id = js.skill_id
+                    WHERE js.job_id = ANY(%s)
+                    ORDER BY js.job_id ASC, js.id ASC
+                    """,
+                    (batch_ids,),
+                )
+                for j_id, skill_name in cur.fetchall():
+                    if skill_name:
+                        skills_by_job.setdefault(int(j_id), []).append(str(skill_name))
+
             results = list(pool.map(_process_one_job, rows))
             analyzed_at = datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -173,6 +194,8 @@ def run_backfill(
                     en_ready += 1
                 else:
                     non_en_fallback += 1
+                canonical_skills = catalog.canonicalize_many_sorted(skills_by_job.get(job_id, ()))
+                s_hash = compute_skills_hash(canonical_skills)
                 update_params.append(
                     (
                         processed_text,
@@ -180,6 +203,7 @@ def run_backfill(
                         round(lang_conf, 4),
                         version,
                         c_hash,
+                        s_hash,
                         analyzed_at,
                         job_id,
                     )
@@ -194,6 +218,7 @@ def run_backfill(
                         language_confidence = %s,
                         processing_version = %s,
                         content_hash = %s,
+                        skills_hash = %s,
                         analyzed_at = %s
                     WHERE id = %s
                     """,

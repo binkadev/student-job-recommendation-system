@@ -117,3 +117,113 @@ def test_pipeline_is_deterministic_across_repeated_calls(
     second = preprocess_english(sample, nlp=spacy_pipeline.nlp)
 
     assert first == second
+
+
+def test_inverse_ner_drops_gpe_loc_org_norp_while_protecting_skills(
+    spacy_pipeline: LoadedSpacyPipeline,
+) -> None:
+    text = (
+        "Abhishek Mohammed lives in Chicago, Houston, Canada, Australia, and Chennai "
+        "and worked as a Backend Engineer at Infosys using Java and PostgreSQL."
+    )
+    tokens = tokenize_english(text, nlp=spacy_pipeline.nlp)
+
+    assert "backend_engineer" in tokens
+    assert "java" in tokens
+    assert "postgresql" in tokens
+    for leaked in (
+        "abhishek",
+        "mohammed",
+        "chicago",
+        "houston",
+        "canada",
+        "australia",
+        "chennai",
+        "infosys",
+    ):
+        assert leaked not in tokens
+
+
+def test_stopword_aliases_and_inflected_stopwords_never_leak(
+    spacy_pipeline: LoadedSpacyPipeline,
+) -> None:
+    text = (
+        "I am a developer who can make his code less slow than it was before. "
+        "Having built services, going forward, making progress, seeing results."
+    )
+    tokens = tokenize_english(text, nlp=spacy_pipeline.nlp)
+
+    assert "developer" in tokens
+    for leaked in ("am", "can", "his", "less", "make", "was", "have", "go", "see"):
+        assert leaked not in tokens
+
+
+def test_repairs_oov_lemmatizer_truncation_and_all_caps_plurals(
+    spacy_pipeline: LoadedSpacyPipeline,
+) -> None:
+    text = (
+        "I benchmarked, onboarded, and architected services. "
+        "We refactored modules. We containerized workloads.\n"
+        "SYSTEMS: daily activities and responsibilities."
+    )
+    tokens = tokenize_english(text, nlp=spacy_pipeline.nlp)
+
+    for expected in (
+        "benchmark",
+        "onboard",
+        "architect",
+        "refactor",
+        "containerize",
+        "system",
+        "activity",
+        "responsibility",
+    ):
+        assert expected in tokens
+    for truncated in ("benchmarke", "onboarde", "architecte", "refactore", "activitie", "responsibilitie"):
+        assert truncated not in tokens
+
+
+def test_drops_physical_units_boilerplate_and_enforces_strict_branch_b_regex(
+    spacy_pipeline: LoadedSpacyPipeline,
+) -> None:
+    import re
+    from nlp.english_pipeline import _VALID_OUTPUT_TOKEN_PATTERN
+
+    text = (
+        "Electrical load 11kv 100kva 500kw weight 58kgs. "
+        "Declaration: marital status unmarried, nationality, religion, passport, "
+        "hobbies, curriculum vitae, biodata, lorem ipsum, email. "
+        "Built scalable Python and Docker services."
+    )
+    tokens = tokenize_english(text, nlp=spacy_pipeline.nlp)
+
+    assert "python" in tokens
+    assert "docker" in tokens
+    assert "scalable" in tokens
+    for leaked in (
+        "11kv",
+        "100kva",
+        "500kw",
+        "58kgs",
+        "kv",
+        "kva",
+        "kw",
+        "kgs",
+        "declaration",
+        "marital",
+        "unmarried",
+        "nationality",
+        "religion",
+        "passport",
+        "hobby",
+        "biodata",
+        "vitae",
+        "lorem",
+        "ipsum",
+        "email",
+    ):
+        assert leaked not in tokens
+    for tok in tokens:
+        assert re.fullmatch(r"^[a-z0-9_+.#/-]+$", tok)
+        if tok not in {"python", "docker"}:
+            assert _VALID_OUTPUT_TOKEN_PATTERN.fullmatch(tok)

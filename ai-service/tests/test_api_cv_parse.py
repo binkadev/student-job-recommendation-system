@@ -57,9 +57,9 @@ def test_health_and_openapi_expose_only_unified_internal_routes() -> None:
     assert health_body["status"] == "ok"
     assert health_body["service"] == "job-recommendation-ai"
     assert health_body["algorithm"] == "tfidf-cosine-hybrid"
-    assert health_body["recommendationVersion"] == "english-global-idf-recommendation-v1"
-    assert health_body["candidateRankingVersion"] == "english-global-idf-candidate-ranking-v1"
-    assert health_body["processingVersion"] == "english-spacy-v1-skills-v1"
+    assert health_body["recommendationVersion"] == "english-global-idf-recommendation-v2"
+    assert health_body["candidateRankingVersion"] == "english-global-idf-candidate-ranking-v2"
+    assert health_body["processingVersion"] == "english-spacy-v2-skills-v1"
     assert health_body["nlpModelHash"] == main.runtime.spacy_pipeline.model_hash
     assert health_body["tfidfModelVersion"] == main.runtime.tfidf_artifact.model_version
     assert health_body["tfidfModelSource"] in {"mounted", "bootstrap"}
@@ -240,7 +240,7 @@ def test_real_english_cv_fixtures_parse_successfully(
     assert body["processedText"] == body["processedText"].strip()
     assert body["skills"] == sorted(body["skills"])
     assert {"java", "postgresql", "spring boot"} <= set(body["skills"])
-    assert body["processingVersion"] == "english-spacy-v1-skills-v1"
+    assert body["processingVersion"] == "english-spacy-v2-skills-v1"
 
 
 def test_direct_cv_route_preserves_raw_text_whitespace() -> None:

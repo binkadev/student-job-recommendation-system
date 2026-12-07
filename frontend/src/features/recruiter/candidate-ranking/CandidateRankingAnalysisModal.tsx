@@ -4,7 +4,7 @@ import { StatusBadge } from "../../../components/feedback/StatusBadge";
 import { Button } from "../../../components/ui/Button";
 import { Card } from "../../../components/ui/Card";
 import { Modal } from "../../../components/ui/Modal";
-import { getScorePresentation } from "../../shared/ranking/rankingScoreTypes";
+import { getEmpiricalMatchBand, getScorePresentation } from "../../shared/ranking/rankingScoreTypes";
 import { formatScore } from "./candidateRankingMappers";
 import type { CandidateRankingResult, CandidateRankingRun } from "./candidateRankingTypes";
 
@@ -18,12 +18,16 @@ interface CandidateRankingAnalysisModalProps {
 export function CandidateRankingAnalysisModal({ result, run, onClose, onOpenCv }: CandidateRankingAnalysisModalProps) {
   if (!result) return null;
   const presentation = getScorePresentation(result);
+  const matchBand = result.rankingTier === "PRIMARY" ? getEmpiricalMatchBand(result) : null;
   return (
     <Modal open={Boolean(result)} title={`Phân tích ${result.studentName}`} size="lg" onClose={onClose}>
       <div>
         <div className={`mb-4 rounded-2xl border p-4 text-sm leading-6 ${result.rankingTier === "FALLBACK" ? "border-amber-200 bg-amber-50 text-amber-900" : "border-brand-100 bg-brand-50 text-brand-900"}`}>
-          <p className="font-semibold">{result.rankingTier ?? "Lịch sử"} · {presentation.tierLabel}</p>
-          <p className="mt-1">{result.rankingTier === "FALLBACK" ? "Skill Score thể hiện mức đáp ứng kỹ năng. Điểm nội dung và tổng thể không áp dụng; không so sánh điểm này với PRIMARY." : result.rankingTier === "PRIMARY" ? "Điểm tổng thể kết hợp nội dung và kỹ năng cho cặp CV và tin tuyển dụng đủ điều kiện cùng ngôn ngữ." : "Kết quả lịch sử chưa có đầy đủ ngữ nghĩa V3."}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-semibold">{result.rankingTier ?? "Lịch sử"} · {presentation.tierLabel}</p>
+            {matchBand ? <StatusBadge label={matchBand.label} tone={matchBand.tone} /> : null}
+          </div>
+          <p className="mt-1">{result.rankingTier === "FALLBACK" ? "Skill Score thể hiện mức đáp ứng kỹ năng. Điểm nội dung và tổng thể không áp dụng; không so sánh điểm này với PRIMARY." : result.rankingTier === "PRIMARY" ? "Điểm tổng thể kết hợp 50% độ tương đồng từ vựng TF-IDF (thường đạt 15%–35% trên văn bản dài) và 50% độ phủ kỹ năng chuẩn hóa." : "Kết quả lịch sử chưa có đầy đủ ngữ nghĩa V3."}</p>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Card><Score label={presentation.label} value={formatScore(presentation.value)} /></Card>

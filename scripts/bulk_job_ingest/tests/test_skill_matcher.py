@@ -49,14 +49,14 @@ def _extract_with_flat_reference(
 
 def test_extracts_canonical_skills_with_short_alias_protection() -> None:
     matcher = CanonicalSkillMatcher.from_catalog_file(DEFAULT_SKILL_CATALOG_PATH)
-    assert len(matcher.canonical_names) == 1822
+    assert len(matcher.canonical_names) == 1785
 
     text = (
         "Backend Developer: We go to great lengths and take a rest, "
         "building REST APIs in Go, Java, Spring Boot, PostgreSQL, C++, and .NET."
     )
     extracted = matcher.extract_canonical_skills(text)
-    assert extracted == (".net", "c++", "go", "java", "postgresql", "rest apis", "spring boot")
+    assert extracted == (".net", "c++", "go", "java", "postgresql", "rest api", "spring boot")
 
     # Standalone uppercase "REST" maps to "rest api"; lowercase "go"/"rest" prose does NOT trigger.
     assert matcher.extract_canonical_skills("Built REST endpoints.") == ("rest api",)
@@ -115,6 +115,6 @@ def test_sync_catalog_skills_seeds_missing_canonical_skills() -> None:
         fake_client, admin_token="admin-jwt", matcher=matcher
     )
 
-    assert len(skill_map) == 1822
+    assert len(skill_map) == 1785
     assert skill_map["java"] == 1
     assert skill_map["python"] > 1

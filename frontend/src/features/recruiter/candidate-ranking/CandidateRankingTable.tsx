@@ -4,7 +4,7 @@ import { StatusBadge } from "../../../components/feedback/StatusBadge";
 import { Avatar } from "../../../components/ui/Avatar";
 import { Button } from "../../../components/ui/Button";
 import { RecruiterDataTable } from "../RecruiterDataTable";
-import { getScorePresentation } from "../../shared/ranking/rankingScoreTypes";
+import { getEmpiricalMatchBand, getScorePresentation } from "../../shared/ranking/rankingScoreTypes";
 import { ScoreMeter } from "../../shared/ranking/ScoreMeter";
 import { formatScore } from "./candidateRankingMappers";
 import type { CandidateRankingApplicationStatus, CandidateRankingResult } from "./candidateRankingTypes";
@@ -60,12 +60,14 @@ function CandidateCell({ result }: { result: CandidateRankingResult }) {
 
 function ScoreCell({ result }: { result: CandidateRankingResult }) {
   const presentation = getScorePresentation(result);
+  const matchBand = result.rankingTier === "PRIMARY" ? getEmpiricalMatchBand(result) : null;
 
   return (
     <div className={`min-w-28 rounded-xl border p-3 ${result.rankingTier === "FALLBACK" ? "border-amber-200 bg-amber-50/60" : "border-brand-100 bg-brand-50/60"}`}>
       <p className={`text-xs font-semibold ${result.rankingTier === "FALLBACK" ? "text-amber-900" : "text-brand-700"}`}>{presentation.label}</p>
       <p className="mt-1 text-xl font-bold tabular-nums text-slate-950">{formatScore(presentation.value)}</p>
       <ScoreMeter value={presentation.value} label={presentation.label} tier={result.rankingTier} />
+      {matchBand ? <div className="mt-1.5"><StatusBadge label={matchBand.label} tone={matchBand.tone} /></div> : null}
       {result.rankingTier === "FALLBACK" ? <p className="mt-1 text-xs text-amber-900">Chỉ đối sánh kỹ năng</p> : null}
       <div className="mt-1 space-y-0.5 text-xs leading-5 text-slate-500">
         <p>Điểm tổng thể: {formatScore(result.overallScore)}</p>

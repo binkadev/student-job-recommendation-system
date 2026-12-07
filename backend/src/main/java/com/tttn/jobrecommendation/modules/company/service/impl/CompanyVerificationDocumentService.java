@@ -80,14 +80,15 @@ public class CompanyVerificationDocumentService {
         }
     }
 
-    // Hold the same row lock as replacement until the bounded private bytes have been read.
-    @Transactional
+    @Transactional(readOnly = true)
     public VerificationDocumentDownload companyDownload(Long userId) {
-        return storage.load(companies.findByUserIdForUpdate(userId).orElseThrow(this::companyNotFound).getVerificationDocumentKey());
+        String key = companies.findByUserId(userId).orElseThrow(this::companyNotFound).getVerificationDocumentKey();
+        return storage.load(key);
     }
-    @Transactional
+    @Transactional(readOnly = true)
     public VerificationDocumentDownload adminDownload(Long companyId) {
-        return storage.load(companies.findByIdForUpdate(companyId).orElseThrow(this::companyNotFound).getVerificationDocumentKey());
+        String key = companies.findById(companyId).orElseThrow(this::companyNotFound).getVerificationDocumentKey();
+        return storage.load(key);
     }
     private CompanyVerificationDocumentStatus status(Company company) {
         return new CompanyVerificationDocumentStatus(company.getVerificationDocumentKey() != null, company.getAccountRevision());

@@ -1,0 +1,18 @@
+{
+  "bootstrapDocCount": 0,
+  "docCount": 19129,
+  "formatVersion": 1,
+  "liveDocCount": 19129,
+  "modelVersion": "global-idf-20261121T113317+0000-ae06c279",
+  "ngramRange": [
+    1,
+    1
+  ],
+  "nlpModelHash": "0964a019575fc297b1f81accdcd1358440467ac3e00f0c524b5853b6ecc6dae9",
+  "numpyVersion": "2.4.6",
+  "sklearnVersion": "1.9.0",
+  "sublinearTf": true,
+  "trainedAt": "2026-11-21T11:33:17+00:00",
+  "vocabHash": "ae06c279518ab726fb7c282eab0526c302250a353677fe5931dc493a3bc14395",
+  "vocabSize": 39607
+}

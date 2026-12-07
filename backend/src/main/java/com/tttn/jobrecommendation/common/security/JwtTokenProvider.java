@@ -14,14 +14,25 @@ import java.util.Date;
 @Component
 public class JwtTokenProvider {
 
-    private final String secret;
+    private static final int MIN_SECRET_BYTES = 32;
+
+    private final SecretKey signingKey;
     private final long expirationMs;
 
     public JwtTokenProvider(
             @Value("${app.jwt.secret}") String secret,
             @Value("${app.jwt.expiration-ms}") long expirationMs
     ) {
-        this.secret = secret;
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalArgumentException("app.jwt.secret must not be blank");
+        }
+        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+        if (keyBytes.length < MIN_SECRET_BYTES) {
+            throw new IllegalArgumentException(
+                    "app.jwt.secret must be at least " + MIN_SECRET_BYTES + " UTF-8 bytes"
+            );
+        }
+        this.signingKey = Keys.hmacShaKeyFor(keyBytes);
         this.expirationMs = expirationMs;
     }
 
@@ -65,6 +76,6 @@ public class JwtTokenProvider {
     }
 
     private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        return signingKey;
     }
 }

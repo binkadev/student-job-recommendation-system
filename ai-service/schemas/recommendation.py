@@ -137,3 +137,35 @@ class RecommendationResponse(ContractModel):
         if len(job_ids) != len(set(job_ids)):
             raise ValueError("Result Job IDs must be unique")
         return self
+
+
+class JobIndexManifestResponse(ContractModel):
+    available: bool
+    indexVersion: str | None
+    tfidfModelVersion: str
+    processingVersion: Literal[PROCESSING_VERSION]
+    jobCount: Annotated[int, Field(strict=True, ge=0)]
+    entries: dict[str, tuple[str, str]]
+
+
+class IndexedRecommendationRequest(ContractModel):
+    requestId: UUID
+    expectedIndexVersion: Annotated[str, Field(strict=True, min_length=1, max_length=200)]
+    cv: CvSnapshotInput
+    indexedJobIds: Annotated[list[PositiveId], Field(strict=True)]
+    deltaJobs: Annotated[list[JobInput], Field(strict=True)]
+    threshold: Threshold
+    limit: Limit
+
+    @model_validator(mode="after")
+    def reject_duplicate_or_overlapping_job_ids(self) -> Self:
+        indexed_set = set(self.indexedJobIds)
+        if len(indexed_set) != len(self.indexedJobIds):
+            raise ValueError("indexedJobIds must be unique")
+        delta_ids = [job.id for job in self.deltaJobs]
+        delta_set = set(delta_ids)
+        if len(delta_set) != len(delta_ids):
+            raise ValueError("deltaJobs IDs must be unique")
+        if indexed_set & delta_set:
+            raise ValueError("indexedJobIds and deltaJobs must be disjoint")
+        return self
