@@ -393,7 +393,7 @@ function CvCard({
             <h2 className="break-words font-semibold text-[#0C111C] leading-snug" title={cv.originalFileName || cv.fileName || ""}>
               {cv.originalFileName || cv.fileName || "CV chưa cập nhật tên"}
             </h2>
-            <p className="mt-0.5 text-xs text-[#9BB0C9]">{getFileType(cv.contentType)} · {formatFileSize(cv.fileSize)}</p>
+            <p className="mt-0.5 text-xs text-[#9BB0C9] lg:text-[#52637A]">{getFileType(cv.contentType)} · {formatFileSize(cv.fileSize)}</p>
           </div>
         </div>
         <button
@@ -416,7 +416,7 @@ function CvCard({
               <CheckCircle2 size={11} aria-hidden="true" /> Đang dùng
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#E5E9F0] bg-[#F7F8F6] px-2.5 py-0.5 text-xs font-medium text-[#9BB0C9]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#E5E9F0] bg-[#F7F8F6] px-2.5 py-0.5 text-xs font-medium text-[#9BB0C9] lg:text-[#52637A]">
               Chưa dùng
             </span>
           )}
@@ -426,7 +426,7 @@ function CvCard({
             </span>
           ) : null}
         </div>
-        <p className="mt-2 text-xs text-[#9BB0C9]">Tải lên: {formatDateTime(cv.uploadedAt)}</p>
+        <p className="mt-2 text-xs text-[#9BB0C9] lg:text-[#52637A]">Tải lên: {formatDateTime(cv.uploadedAt)}</p>
       </div>
 
       {/* Actions */}

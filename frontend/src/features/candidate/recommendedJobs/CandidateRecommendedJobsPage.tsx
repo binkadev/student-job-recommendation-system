@@ -832,7 +832,7 @@ function SkillGroup({
             </span>
           ))
         ) : (
-          <span className="text-xs text-[#9BB0C9]">{emptyLabel}</span>
+          <span className="text-xs text-[#9BB0C9] lg:text-[#52637A]">{emptyLabel}</span>
         )}
       </div>
     </div>
@@ -915,7 +915,7 @@ function MatchAnalysisModal({ job, onClose }: { job: CandidateRecommendedJob | n
                 </span>
               ))
             ) : (
-              <span className="text-xs text-[#9BB0C9]">Không có kỹ năng thiếu được ghi nhận</span>
+              <span className="text-xs text-[#9BB0C9] lg:text-[#52637A]">Không có kỹ năng thiếu được ghi nhận</span>
             )}
           </div>
         </div>
@@ -947,7 +947,7 @@ function MatchAnalysisModal({ job, onClose }: { job: CandidateRecommendedJob | n
 function InfoPill({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-[#F7F8F6] p-3">
-      <p className="text-[11px] font-medium uppercase tracking-wider text-[#9BB0C9]">{label}</p>
+      <p className="text-[11px] font-medium uppercase tracking-wider text-[#9BB0C9] lg:text-[#52637A]">{label}</p>
       <p className="mt-0.5 text-sm font-semibold text-[#0C111C]">{value}</p>
     </div>
   );
