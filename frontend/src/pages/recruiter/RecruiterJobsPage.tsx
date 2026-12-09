@@ -10,7 +10,7 @@ import { ErrorState } from "../../components/feedback/ErrorState";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { LoadingState } from "../../components/feedback/LoadingState";
 import { StatusBadge } from "../../components/feedback/StatusBadge";
-import { Button } from "../../components/ui/Button";
+import { Button, ButtonLink } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import { Modal } from "../../components/ui/Modal";
@@ -1209,8 +1209,18 @@ function JobActions({ job, canPublish, onUpdateStatus, onClose, disabled = false
   return (
     <div className="flex w-full max-w-sm flex-col gap-2 xl:min-w-64">
       <div className="grid grid-cols-3 gap-2">
-        <Link to={`/recruiter/jobs/${job.id}`} className="min-w-0"><Button className="w-full justify-center" variant="secondary" size="sm" icon={<Eye size={14} />}>Xem</Button></Link>
-        {actions.edit && !disabled ? <Link to={`/recruiter/jobs/${job.id}/edit`} className="min-w-0"><Button className="w-full justify-center" variant="secondary" size="sm" icon={<Pencil size={14} />}>Sửa</Button></Link> : <Button className="w-full justify-center" variant="secondary" size="sm" disabled title={disabled ? "Chờ xác nhận lại danh sách" : "Đưa tin về nháp trước khi sửa"}>Sửa</Button>}
+        <ButtonLink to={`/recruiter/jobs/${job.id}`} className="w-full min-w-0" variant="secondary" size="sm" icon={<Eye size={14} aria-hidden="true" />}>
+          Xem
+        </ButtonLink>
+        {actions.edit && !disabled ? (
+          <ButtonLink to={`/recruiter/jobs/${job.id}/edit`} className="w-full min-w-0" variant="secondary" size="sm" icon={<Pencil size={14} aria-hidden="true" />}>
+            Sửa
+          </ButtonLink>
+        ) : (
+          <Button className="w-full justify-center" variant="secondary" size="sm" disabled title={disabled ? "Chờ xác nhận lại danh sách" : "Đưa tin về nháp trước khi sửa"}>
+            Sửa
+          </Button>
+        )}
         {job.status === "DRAFT" ? (
           <Button className="w-full justify-center" size="sm" disabled={disabled || !actions.submit} onClick={() => onUpdateStatus(job, "PENDING_APPROVAL")}>Gửi duyệt</Button>
         ) : actions.withdraw || actions.returnToDraft ? (
@@ -1221,9 +1231,9 @@ function JobActions({ job, canPublish, onUpdateStatus, onClose, disabled = false
           <span />
         )}
       </div>
-      <Link to={`/recruiter/jobs/${job.id}/candidate-ranking`} className="w-full">
-        <Button className="w-full justify-center" variant="secondary" size="sm" icon={<Users size={14} />}>Ứng viên phù hợp</Button>
-      </Link>
+      <ButtonLink to={`/recruiter/jobs/${job.id}/candidate-ranking`} className="w-full" variant="secondary" size="sm" icon={<Users size={14} aria-hidden="true" />}>
+        Ứng viên phù hợp
+      </ButtonLink>
     </div>
   );
 }
