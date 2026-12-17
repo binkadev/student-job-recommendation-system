@@ -41,13 +41,13 @@ export function InterviewForm() {
       item => navigate(`/recruiter/interviews/${item.id}`));
   }
   return <Card>
-    <p className="mb-4 text-sm text-slate-600">Chỉ tạo lịch cho đơn chờ xử lý, đã xem hoặc đã nhận của công ty đã xác thực. Đơn đã rút hoặc bị từ chối không đủ điều kiện.</p>
+    <p className="mb-4 text-sm text-slate-600">Đặt lịch phỏng vấn cho đơn ứng tuyển đã nộp ở trạng thái chờ xử lý, đã xem hoặc đã nhận của công ty đã xác thực (không cần gửi lời mời ứng tuyển trước). Đơn đã rút hoặc bị từ chối không đủ điều kiện.</p>
     {query.loading ? <LoadingState /> : null}
     {query.error ? <ErrorState message={query.error} /> : null}
     <Button className="mb-4" variant="secondary" disabled={mutation.pending || query.loading} onClick={() => setReload(value => value + 1)}>Tải lại đơn ứng tuyển</Button>
     <form onSubmit={submit} noValidate className="space-y-4">
       {Object.keys(errors).length ? <div ref={summary} tabIndex={-1} role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Chưa gửi lịch phỏng vấn. Vui lòng kiểm tra các trường được đánh dấu.</div> : null}
-      <Select label="Đơn ứng tuyển" value={applicationId} disabled={query.loading || Boolean(query.error) || mutation.pending} error={errors.application} onChange={e => setApplicationId(e.target.value)} options={[{ label: "Chọn đơn ứng tuyển", value: "" }, ...options.map(item => ({ label: `#${item.id} · ${item.studentName || `Sinh viên #${item.studentId}`} · ${item.jobTitle}`, value: String(item.id) }))]} />
+      <Select label="Đơn ứng tuyển" value={applicationId} disabled={query.loading || Boolean(query.error) || mutation.pending} error={errors.application} onChange={e => setApplicationId(e.target.value)} options={[{ label: "Chọn đơn ứng tuyển", value: "" }, ...options.map(item => ({ label: `${item.studentName || `Sinh viên #${item.studentId}`} · ${item.jobTitle} (Đơn #${item.id})`, value: String(item.id) }))]} />
       {!query.loading && !query.error && !options.length ? <p className="text-sm text-slate-600">Trang này không có đơn đủ điều kiện. Hãy chọn trang khác hoặc kiểm tra danh sách ứng viên.</p> : null}
       {source === null && !query.error && !query.loading ? <Pagination page={page} totalPages={query.data?.totalPages ?? 1} onPageChange={value => { setPage(value); setApplicationId(""); }} /> : null}
       <div className="grid gap-4 md:grid-cols-2">
@@ -88,11 +88,11 @@ function AuthorizedInvitationForm({ source }: { source: string }) {
     {loading ? <LoadingState /> : null}
     {failed ? <ErrorState message={failed} /> : null}
     <Button className="mb-4" variant="secondary" disabled={mutation.pending || loading || sent} onClick={() => setReload(value => value + 1)}>Tải lại nguồn ứng viên và công việc</Button>
-    {sourceQuery.data && !sourceQuery.loading && !sourceQuery.error ? <p className="mb-4 font-medium">Ứng viên: {sourceQuery.data.studentName || `Sinh viên #${sourceQuery.data.studentId}`} · Đơn nguồn #{sourceQuery.data.id}</p> : null}
-    <p className="mb-4 text-sm text-slate-600">Chỉ công ty đã xác thực mới được gửi lời mời cho công việc đang tuyển, còn hạn. Lời mời không tự tạo đơn ứng tuyển.</p>
+    {sourceQuery.data && !sourceQuery.loading && !sourceQuery.error ? <p className="mb-4 font-medium">Ứng viên: {sourceQuery.data.studentName || `Sinh viên #${sourceQuery.data.studentId}`} · Nguồn liên hệ: {sourceQuery.data.jobTitle} (Đơn #{sourceQuery.data.id})</p> : null}
+    <p className="mb-4 text-sm text-slate-600">Gửi lời mời ứng tuyển vào một vị trí đang mở của công ty (khác với đặt lịch phỏng vấn cho đơn đã có). Chỉ công ty đã xác thực mới được gửi lời mời cho công việc đang tuyển, còn hạn. Lời mời không tự tạo đơn ứng tuyển.</p>
     {sent ? <p role="status" className="mb-4 text-emerald-800">Đã gửi lời mời ứng tuyển.</p> : null}
     <form onSubmit={send} noValidate className="space-y-4">
-      <Select label="Công việc mời ứng tuyển" value={jobId} disabled={loading || Boolean(failed) || mutation.pending || sent} options={[{ label: "Chọn công việc", value: "" }, ...jobs.map(job => ({ label: `#${job.id} · ${job.title}`, value: String(job.id) }))]} onChange={e => { setJobId(e.target.value); setDuplicate(false); mutation.clearError(); }} />
+      <Select label="Công việc mời ứng tuyển" value={jobId} disabled={loading || Boolean(failed) || mutation.pending || sent} options={[{ label: "Chọn công việc", value: "" }, ...jobs.map(job => ({ label: `${job.title} (#${job.id})`, value: String(job.id) }))]} onChange={e => { setJobId(e.target.value); setDuplicate(false); mutation.clearError(); }} />
       {!loading && !failed && !jobs.length ? <p className="text-sm">Trang này không có công việc đủ điều kiện. Hãy chọn trang khác hoặc kiểm tra tin tuyển dụng.</p> : null}
       {!loading && !jobsQuery.error && !sent ? <Pagination page={page} totalPages={jobsQuery.data?.totalPages ?? 1} onPageChange={value => { setPage(value); setJobId(""); setDuplicate(false); mutation.clearError(); }} /> : null}
       <Textarea label="Lời nhắn mời ứng tuyển (không bắt buộc)" maxLength={5000} value={message} disabled={mutation.pending || sent} onChange={e => setMessage(e.target.value)} />

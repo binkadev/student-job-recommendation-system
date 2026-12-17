@@ -24,6 +24,13 @@ import {
 } from "../../features/messaging/messagingApi";
 import { useMessagingQuery } from "../../features/messaging/useMessagingQuery";
 import { formatWallTime } from "../../features/recruiting/recruitingTime";
+import {
+  formatCompanyName,
+  formatJobTitle,
+  formatStudentName,
+  useRecruitingContext,
+  type RecruitingNameLookup,
+} from "../../features/recruiting/recruitingContext";
 import { useRecruitingMutation } from "../../features/recruiting/useRecruitingRequest";
 import { useAuth } from "../../hooks/useAuth";
 import { sessionVersion } from "../../services/auth/sessionVersion";
@@ -92,6 +99,26 @@ function Workspace({ role }: { role: MessagingRole }) {
 
             <div className="flex flex-wrap items-center gap-3">
               <Link
+                to={role === "recruiter" ? "/recruiter/interviews" : "/candidate/interviews"}
+              >
+                <Button
+                  variant="secondary"
+                  className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20"
+                >
+                  Lịch phỏng vấn
+                </Button>
+              </Link>
+              <Link
+                to={role === "recruiter" ? "/recruiter/invitations" : "/candidate/invitations"}
+              >
+                <Button
+                  variant="secondary"
+                  className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20"
+                >
+                  {role === "recruiter" ? "Lời mời đã gửi" : "Lời mời ứng tuyển"}
+                </Button>
+              </Link>
+              <Link
                 to={role === "recruiter" ? "/recruiter/candidates" : "/candidate/applications"}
               >
                 <Button
@@ -130,6 +157,7 @@ function ConversationList({ role }: { role: MessagingRole }) {
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
   const query = useMessagingQuery((signal) => listConversations(page, 10, signal), [page, reload]);
+  const lookup = useRecruitingContext(role, query.data?.items ?? []);
 
   return (
     <div className="space-y-4">
@@ -154,25 +182,32 @@ function ConversationList({ role }: { role: MessagingRole }) {
             </Card>
           ) : (
             <div className="grid gap-4">
-              {query.data.items.map((item) => (
-                <Card
-                  key={item.id}
-                  className="border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md rounded-2xl"
-                >
-                  <h2 className="text-lg font-bold text-slate-950">
-                    <Link className="text-brand-700 hover:underline" to={`/${role}/messages/${item.id}`}>
-                      Hội thoại #{item.id}
-                    </Link>
-                  </h2>
-                  <p className="mt-2 text-sm text-slate-700">
-                    Đơn ứng tuyển #{item.applicationId} · Công việc #{item.jobId} ·{" "}
-                    {role === "candidate" ? `Công ty #${item.companyId}` : `Sinh viên #${item.studentId}`}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Hoạt động gần nhất: {formatWallTime(item.lastMessageAt ?? item.createdAt)}
-                  </p>
-                </Card>
-              ))}
+              {query.data.items.map((item) => {
+                const jobName = lookup.jobs[item.jobId];
+                const partnerLabel =
+                  role === "candidate"
+                    ? formatCompanyName(lookup, item.companyId)
+                    : formatStudentName(lookup, item.studentId);
+                return (
+                  <Card
+                    key={item.id}
+                    className="border border-slate-200/80 bg-white p-5 shadow-sm transition-all hover:border-slate-300 hover:shadow-md rounded-2xl"
+                  >
+                    <h2 className="text-lg font-bold text-slate-950">
+                      <Link className="text-brand-700 hover:underline" to={`/${role}/messages/${item.id}`}>
+                        {jobName ? `${partnerLabel} · ${jobName}` : `Hội thoại #${item.id}`}
+                      </Link>
+                    </h2>
+                    <p className="mt-2 text-sm text-slate-700">
+                      {role === "candidate" ? `Công ty: ${partnerLabel}` : `Ứng viên: ${partnerLabel}`} · Vị trí:{" "}
+                      {formatJobTitle(lookup, item.jobId)} · Đơn ứng tuyển #{item.applicationId}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Hội thoại #{item.id} · Hoạt động gần nhất: {formatWallTime(item.lastMessageAt ?? item.createdAt)}
+                    </p>
+                  </Card>
+                );
+              })}
             </div>
           )}
 
@@ -192,6 +227,11 @@ function ConversationList({ role }: { role: MessagingRole }) {
 function ConversationDetail({ id, role }: { id: number; role: MessagingRole }) {
   const [reload, setReload] = useState(0);
   const query = useMessagingQuery((signal) => findConversation(id, signal), [id, reload]);
+  const lookup = useRecruitingContext(role, query.data ? [query.data] : []);
+  const companyLabel = query.data ? formatCompanyName(lookup, query.data.companyId) : "";
+  const studentLabel = query.data ? formatStudentName(lookup, query.data.studentId) : "";
+  const jobLabel = query.data ? formatJobTitle(lookup, query.data.jobId) : "";
+  const hasResolvedJob = Boolean(query.data && lookup.jobs[query.data.jobId]);
 
   return (
     <div className="space-y-4">
@@ -222,29 +262,62 @@ function ConversationDetail({ id, role }: { id: number; role: MessagingRole }) {
       ) : query.data ? (
         <>
           <Card className="border border-slate-200/80 bg-white p-5 shadow-sm rounded-2xl">
-            <h2 className="text-lg font-bold text-slate-950">Hội thoại #{query.data.id}</h2>
+            <h2 className="text-lg font-bold text-slate-950">
+              {hasResolvedJob
+                ? `${role === "candidate" ? companyLabel : studentLabel} · ${jobLabel}`
+                : `Hội thoại #${query.data.id}`}
+            </h2>
             <p className="mt-2 text-sm text-slate-700">
-              Công ty #{query.data.companyId} · Sinh viên #{query.data.studentId} · Công việc #{query.data.jobId}
+              Công ty: <strong className="font-semibold text-slate-900">{companyLabel}</strong> · Ứng viên:{" "}
+              <strong className="font-semibold text-slate-900">{studentLabel}</strong> · Vị trí:{" "}
+              <strong className="font-semibold text-slate-900">{jobLabel}</strong>
             </p>
-            <Link
-              className="mt-2 inline-block text-xs font-semibold text-brand-700 hover:underline"
-              to={
-                role === "candidate"
-                  ? `/candidate/applications/${query.data.applicationId}`
-                  : `/recruiter/candidates/${query.data.applicationId}`
-              }
-            >
-              Xem đơn ứng tuyển #{query.data.applicationId}
-            </Link>
+            <div className="mt-3 flex flex-wrap items-center gap-4">
+              <Link
+                className="inline-block text-xs font-semibold text-brand-700 hover:underline"
+                to={
+                  role === "candidate"
+                    ? `/candidate/applications/${query.data.applicationId}`
+                    : `/recruiter/candidates/${query.data.applicationId}`
+                }
+              >
+                Xem đơn ứng tuyển #{query.data.applicationId}
+              </Link>
+              <Link
+                className="inline-block text-xs font-semibold text-brand-700 hover:underline"
+                to={role === "candidate" ? "/candidate/interviews" : "/recruiter/interviews"}
+              >
+                Xem lịch phỏng vấn
+              </Link>
+            </div>
           </Card>
-          <History key={id} id={id} role={role} />
+          <History
+            key={id}
+            id={id}
+            role={role}
+            lookup={lookup}
+            companyId={query.data.companyId}
+            studentId={query.data.studentId}
+          />
         </>
       ) : null}
     </div>
   );
 }
 
-function History({ id, role }: { id: number; role: MessagingRole }) {
+function History({
+  id,
+  role,
+  lookup,
+  companyId,
+  studentId,
+}: {
+  id: number;
+  role: MessagingRole;
+  lookup: RecruitingNameLookup;
+  companyId: number;
+  studentId: number;
+}) {
   const [page, setPage] = useState<number | "latest">(1);
   const [reload, setReload] = useState(0);
   const [draft, setDraft] = useState("");
@@ -382,7 +455,15 @@ function History({ id, role }: { id: number; role: MessagingRole }) {
             <ol className="space-y-3">
               {query.data.items.map((message) => (
                 <li key={message.id}>
-                  <MessageBubble message={message} ownRole={ownRole} />
+                  <MessageBubble
+                    message={message}
+                    ownRole={ownRole}
+                    partnerName={
+                      message.senderRole === "COMPANY"
+                        ? lookup.companies[companyId]
+                        : lookup.students[studentId]
+                    }
+                  />
                 </li>
               ))}
             </ol>
@@ -462,8 +543,23 @@ function History({ id, role }: { id: number; role: MessagingRole }) {
   );
 }
 
-function MessageBubble({ message, ownRole }: { message: Message; ownRole: Message["senderRole"] }) {
+function MessageBubble({
+  message,
+  ownRole,
+  partnerName,
+}: {
+  message: Message;
+  ownRole: Message["senderRole"];
+  partnerName?: string;
+}) {
   const own = message.senderRole === ownRole;
+  const senderLabel = own
+    ? "Bạn"
+    : partnerName
+      ? `${partnerName} (${message.senderRole === "COMPANY" ? "Nhà tuyển dụng" : "Sinh viên"})`
+      : message.senderRole === "COMPANY"
+        ? "Nhà tuyển dụng"
+        : "Sinh viên";
   return (
     <article
       className={`max-w-3xl rounded-2xl border p-4 shadow-sm transition-all ${
@@ -473,9 +569,7 @@ function MessageBubble({ message, ownRole }: { message: Message; ownRole: Messag
       }`}
       aria-label={`Tin nhắn ${own ? "đã gửi" : "đã nhận"} #${message.id}`}
     >
-      <p className="font-bold text-slate-950">
-        {own ? "Bạn" : message.senderRole === "COMPANY" ? "Nhà tuyển dụng" : "Sinh viên"}
-      </p>
+      <p className="font-bold text-slate-950">{senderLabel}</p>
       <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-900 [overflow-wrap:anywhere]">
         {message.content}
       </p>

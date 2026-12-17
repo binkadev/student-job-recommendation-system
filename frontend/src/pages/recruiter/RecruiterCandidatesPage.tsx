@@ -1,6 +1,6 @@
 import { MessageLauncher } from "../../features/messaging/MessageLauncher";
 import { InvitationLauncher } from "../../features/recruiting/InvitationLauncher";
-import { BookmarkCheck, BookmarkPlus, CheckCircle2, Clock3, FileText, Search, Sparkles, UserCheck } from "lucide-react";
+import { BookmarkCheck, BookmarkPlus, CalendarDays, CheckCircle2, Clock3, FileText, Search, Sparkles, UserCheck } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { PageContainer } from "../../components/common/PageContainer";
@@ -423,6 +423,11 @@ function ApplicationDetailPage({
       <PageHeader title={application.studentName || "Ứng viên"} description={`${application.jobTitle} · ${formatDateTime(application.appliedAt)}`} />
       <div className="mb-5 flex flex-wrap gap-2">
         <Link to="/recruiter/candidates"><Button variant="secondary">Quay lại danh sách</Button></Link>
+        {canScheduleInterview(application.status) ? (
+          <Link to={`/recruiter/interviews/create?applicationId=${application.id}`}>
+            <Button variant="primary" icon={<CalendarDays size={16} />}>Lên lịch phỏng vấn</Button>
+          </Link>
+        ) : null}
         <InvitationLauncher applicationId={application.id} />
         <Link to={`/recruiter/candidates/${application.id}/evaluation`}><Button variant="secondary">Đánh giá hồ sơ</Button></Link>
         <Button variant="secondary" loading={saveMutation.pending} disabled={savedCandidatesQuery.loading || Boolean(savedCandidatesQuery.error) || savedStudentIds.has(application.studentId)} icon={savedStudentIds.has(application.studentId) ? <BookmarkCheck size={16} /> : <BookmarkPlus size={16} />} onClick={() => void saveCandidate(application)}>
@@ -720,6 +725,12 @@ function CandidateEvaluationPage({
       <div className="mb-5 flex flex-wrap gap-2">
         <Link to="/recruiter/candidates"><Button variant="secondary">Quay lại danh sách</Button></Link>
         <Link to={`/recruiter/candidates/${application.id}`}><Button variant="secondary">Xem chi tiết đơn</Button></Link>
+        {canScheduleInterview(application.status) ? (
+          <Link to={`/recruiter/interviews/create?applicationId=${application.id}`}>
+            <Button variant="primary" icon={<CalendarDays size={16} />}>Lên lịch phỏng vấn</Button>
+          </Link>
+        ) : null}
+        <InvitationLauncher applicationId={application.id} />
         <Button
           variant="secondary"
           loading={saveMutation.pending}
@@ -997,6 +1008,11 @@ function ApplicationActions({
   return (
     <div className="flex flex-wrap gap-2">
       <Link to={`/recruiter/candidates/${application.id}`}><Button variant="secondary" size="sm" icon={<Search size={14} />}>Chi tiết</Button></Link>
+      {canScheduleInterview(application.status) ? (
+        <Link to={`/recruiter/interviews/create?applicationId=${application.id}`}>
+          <Button variant="secondary" size="sm" icon={<CalendarDays size={14} />}>Lên lịch PV</Button>
+        </Link>
+      ) : null}
       <InvitationLauncher applicationId={application.id} />
       <Link to={`/recruiter/candidates/${application.id}/evaluation`}><Button variant="secondary" size="sm">Đánh giá</Button></Link>
       <Button variant="secondary" size="sm" loading={saving} disabled={saved || saveDisabled} icon={saved ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />} onClick={() => onSave(application)}>
@@ -1159,6 +1175,10 @@ function canChangeApplicationStatus(currentStatus: ApplicationStatus, nextStatus
 
 function hasAllowedStatusTransition(currentStatus: ApplicationStatus) {
   return getAllowedNextStatuses(currentStatus).length > 0;
+}
+
+function canScheduleInterview(currentStatus: ApplicationStatus) {
+  return currentStatus === "PENDING" || currentStatus === "REVIEWED" || currentStatus === "ACCEPTED";
 }
 
 function formatDateTime(value?: string | null) {
