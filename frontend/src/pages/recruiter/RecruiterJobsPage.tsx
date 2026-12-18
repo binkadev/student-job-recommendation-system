@@ -410,16 +410,16 @@ function RecruiterJobsList({ showToast, company, companyLoading }: { showToast: 
         {jobsQuery.error ? <div className="mb-4 space-y-3"><ErrorState message={jobsQuery.error} /><Button variant="secondary" onClick={() => setReloadKey(key => key + 1)}>Thử tải lại</Button></div> : null}
         {!refreshing && !jobsQuery.error && current && confirmed?.totalItems === 0 ? <EmptyState message="Không có tin tuyển dụng phù hợp." /> : null}
         {jobs.length > 0 ? (
-          <div className="space-y-4">
+          <div className="space-y-4 xl:[&_table]:w-full xl:[&_table]:table-fixed xl:[&_table_th]:!px-2.5 xl:[&_table_th]:!py-3 xl:[&_table_td]:!px-2.5 xl:[&_table_td]:!py-3.5 xl:[&_table_td]:align-top xl:[&_table_th:nth-child(2)]:w-[96px] xl:[&_table_th:nth-child(3)]:w-[128px] xl:[&_table_th:nth-child(4)]:w-[100px] xl:[&_table_th:nth-child(5)]:w-[106px] xl:[&_table_th:nth-child(6)]:w-[258px]">
             <RecruiterDataTable
               rows={jobs}
               getRowKey={(job) => String(job.id)}
               columns={[
                 { key: "title", header: "Tin tuyển dụng", render: (job) => <JobTitleCell job={job} /> },
-                { key: "type", header: "Loại", render: (job) => formatJobMeta(job) },
-                { key: "salary", header: "Mức lương", render: (job) => formatSalary(job) },
-                { key: "deadline", header: "Hạn nộp", render: (job) => formatDate(job.deadline) },
-                { key: "status", header: "Trạng thái", render: (job) => <StatusBadge label={JOB_STATUS_LABELS[job.status]} tone={jobStatusTone(job.status)} /> },
+                { key: "type", header: "Loại", render: (job) => <span className="block break-words leading-5">{formatJobMeta(job)}</span> },
+                { key: "salary", header: "Mức lương", render: (job) => <span className="block leading-5 tabular-nums">{formatSalary(job)}</span> },
+                { key: "deadline", header: "Hạn nộp", render: (job) => <span className="whitespace-nowrap tabular-nums">{formatDate(job.deadline)}</span> },
+                { key: "status", header: "Trạng thái", render: (job) => <span className="inline-block whitespace-nowrap"><StatusBadge label={JOB_STATUS_LABELS[job.status]} tone={jobStatusTone(job.status)} /></span> },
                 { key: "actions", header: "Thao tác", render: (job) => <JobActions job={job} disabled={actionsLocked} canPublish={Boolean(company && isCompanyVerified(company))} onUpdateStatus={updateStatus} onClose={setCloseTarget} /> },
               ]}
             />
@@ -1190,12 +1190,12 @@ function TextBlock({ title, value }: { title: string; value?: string | null }) {
 
 function JobTitleCell({ job }: { job: JobResponse }) {
   return (
-    <div className="flex items-start gap-3">
-      <div className="rounded-md bg-brand-50 p-2 text-brand-700"><BriefcaseBusiness size={18} /></div>
-      <div>
-        <p className="font-medium text-slate-900">{job.title}</p>
-        <p className="text-xs text-slate-500">{job.companyName} • {job.location || "Chưa cập nhật địa điểm"}</p>
-        <div className="mt-1 flex flex-wrap gap-1">
+    <div className="flex min-w-0 items-start gap-2.5">
+      <div className="hidden shrink-0 rounded-md bg-brand-50 p-2 text-brand-700 2xl:flex"><BriefcaseBusiness size={18} /></div>
+      <div className="min-w-0 flex-1">
+        <p className="font-medium leading-snug text-slate-900 break-words">{job.title}</p>
+        <p className="mt-0.5 text-xs leading-5 text-slate-500 break-words">{job.companyName} • {job.location || "Chưa cập nhật địa điểm"}</p>
+        <div className="mt-1.5 flex flex-wrap gap-1">
           {job.skills?.slice(0, 3).map((skill) => <StatusBadge key={skill.id} label={skill.skillName} />)}
         </div>
       </div>
@@ -1205,33 +1205,34 @@ function JobTitleCell({ job }: { job: JobResponse }) {
 
 function JobActions({ job, canPublish, onUpdateStatus, onClose, disabled = false }: { job: JobResponse; canPublish: boolean; disabled?: boolean; onUpdateStatus: (job: JobResponse, status: JobStatus) => void; onClose: (job: JobResponse) => void }) {
   const actions = getCompanyJobActions(job.status, canPublish ? "VERIFIED" : "PENDING");
+  const compactActionClass = "w-full min-w-0 justify-center whitespace-nowrap !gap-1 !px-1.5 !text-xs";
 
   return (
-    <div className="flex w-full max-w-sm flex-col gap-2 xl:min-w-64">
-      <div className="grid grid-cols-3 gap-2">
-        <ButtonLink to={`/recruiter/jobs/${job.id}`} className="w-full min-w-0" variant="secondary" size="sm" icon={<Eye size={14} aria-hidden="true" />}>
+    <div className="flex w-full max-w-sm flex-col gap-2 xl:max-w-none">
+      <div className="grid grid-cols-3 gap-1.5">
+        <ButtonLink to={`/recruiter/jobs/${job.id}`} className={compactActionClass} variant="secondary" size="sm" icon={<Eye size={13} className="shrink-0" aria-hidden="true" />}>
           Xem
         </ButtonLink>
         {actions.edit && !disabled ? (
-          <ButtonLink to={`/recruiter/jobs/${job.id}/edit`} className="w-full min-w-0" variant="secondary" size="sm" icon={<Pencil size={14} aria-hidden="true" />}>
+          <ButtonLink to={`/recruiter/jobs/${job.id}/edit`} className={compactActionClass} variant="secondary" size="sm" icon={<Pencil size={13} className="shrink-0" aria-hidden="true" />}>
             Sửa
           </ButtonLink>
         ) : (
-          <Button className="w-full justify-center" variant="secondary" size="sm" disabled title={disabled ? "Chờ xác nhận lại danh sách" : "Đưa tin về nháp trước khi sửa"}>
+          <Button className={compactActionClass} variant="secondary" size="sm" disabled title={disabled ? "Chờ xác nhận lại danh sách" : "Đưa tin về nháp trước khi sửa"}>
             Sửa
           </Button>
         )}
         {job.status === "DRAFT" ? (
-          <Button className="w-full justify-center" size="sm" disabled={disabled || !actions.submit} onClick={() => onUpdateStatus(job, "PENDING_APPROVAL")}>Gửi duyệt</Button>
+          <Button className={compactActionClass} size="sm" disabled={disabled || !actions.submit} onClick={() => onUpdateStatus(job, "PENDING_APPROVAL")}>Gửi duyệt</Button>
         ) : actions.withdraw || actions.returnToDraft ? (
-          <Button className="w-full justify-center" variant="secondary" size="sm" disabled={disabled} onClick={() => onUpdateStatus(job, "DRAFT")}>{actions.withdraw ? "Rút về nháp" : "Đưa về nháp"}</Button>
+          <Button className={compactActionClass} variant="secondary" size="sm" disabled={disabled} onClick={() => onUpdateStatus(job, "DRAFT")}>{actions.withdraw ? "Rút về nháp" : "Đưa về nháp"}</Button>
         ) : actions.close ? (
-          <Button className="w-full justify-center" variant="danger" size="sm" disabled={disabled} icon={<XCircle size={14} />} onClick={() => onClose(job)}>Đóng</Button>
+          <Button className={compactActionClass} variant="danger" size="sm" disabled={disabled} icon={<XCircle size={13} className="shrink-0" aria-hidden="true" />} onClick={() => onClose(job)}>Đóng</Button>
         ) : (
           <span />
         )}
       </div>
-      <ButtonLink to={`/recruiter/jobs/${job.id}/candidate-ranking`} className="w-full" variant="secondary" size="sm" icon={<Users size={14} aria-hidden="true" />}>
+      <ButtonLink to={`/recruiter/jobs/${job.id}/candidate-ranking`} className="w-full justify-center whitespace-nowrap !px-2.5 !text-xs sm:!text-sm" variant="secondary" size="sm" icon={<Users size={14} className="shrink-0" aria-hidden="true" />}>
         Ứng viên phù hợp
       </ButtonLink>
     </div>
