@@ -292,6 +292,8 @@ export function NotificationsPanel({ role }: { role: "candidate" | "recruiter" }
 function renderTypeIcon(type: string) {
   switch (type) {
     case "APPLICATION":
+    case "APPLICATION_STATUS_CHANGED":
+    case "JOB_STATUS_CHANGED":
       return (
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-50 text-[#134B43]">
           <Briefcase className="h-4 w-4" />

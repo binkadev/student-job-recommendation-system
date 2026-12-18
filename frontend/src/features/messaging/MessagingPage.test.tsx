@@ -14,6 +14,10 @@ import type { UserRole } from "../../types/auth";
 import type { Conversation, Message } from "./messagingApi";
 
 vi.mock("../../services/api/httpClient", () => ({ AUTH_TOKEN_STORAGE_KEY: "job-system:auth-token", httpClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
+vi.mock("../recruiting/recruitingContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../recruiting/recruitingContext")>();
+  return { ...actual, useRecruitingContext: () => ({ companies: {}, students: {}, jobs: {} }) };
+});
 const conversation: Conversation = { id: 21, applicationId: 9, companyId: 7, studentId: 4, jobId: 8, lastMessageAt: null, createdAt: "2026-11-12T09:30:00", updatedAt: "2026-11-12T09:30:00" };
 const incoming: Message = { id: 1, conversationId: 21, senderUserId: 7, senderRole: "COMPANY", content: "Tin đến đã lưu", isRead: false, createdAt: "2026-11-12T09:30:00" };
 const outbound: Message = { ...incoming, id: 2, senderUserId: 4, senderRole: "STUDENT", content: "Tin đi đã lưu" };

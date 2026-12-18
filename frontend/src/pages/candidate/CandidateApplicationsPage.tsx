@@ -296,6 +296,30 @@ export function CandidateApplicationsPage({ mode = "list" }: { mode?: "list" | "
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
+              <Link to="/candidate/interviews">
+                <Button
+                  variant="secondary"
+                  className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20"
+                >
+                  Lịch phỏng vấn
+                </Button>
+              </Link>
+              <Link to="/candidate/invitations">
+                <Button
+                  variant="secondary"
+                  className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20"
+                >
+                  Lời mời ứng tuyển
+                </Button>
+              </Link>
+              <Link to="/candidate/messages">
+                <Button
+                  variant="secondary"
+                  className="rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20"
+                >
+                  Tin nhắn
+                </Button>
+              </Link>
               <Link to="/candidate/jobs">
                 <Button
                   variant="secondary"
@@ -564,6 +588,11 @@ function ApplicationDetail({
           <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0">
             {actions}
             <MessageLauncher applicationId={application.id} role="candidate" />
+            <Link to="/candidate/interviews">
+              <Button variant="secondary" className="rounded-xl border-slate-200" icon={<Calendar className="h-4 w-4" />}>
+                Lịch phỏng vấn
+              </Button>
+            </Link>
             <Link to={`/candidate/jobs/${application.jobId}`}>
               <Button variant="secondary" className="rounded-xl border-slate-200">
                 Xem việc làm

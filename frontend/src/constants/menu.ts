@@ -4,10 +4,13 @@ import {
   Bookmark,
   BriefcaseBusiness,
   Building2,
+  CalendarDays,
   FileText,
   FolderKanban,
   Inbox,
   LayoutDashboard,
+  Mail,
+  MessageSquare,
   Search,
   Settings,
   ShieldCheck,
@@ -39,6 +42,9 @@ export const candidateMenu: MenuItem[] = [
     label: "Ứng tuyển",
     children: [
       { label: "Lịch sử ứng tuyển", path: "/candidate/applications", icon: FolderKanban },
+      { label: "Lịch phỏng vấn", path: "/candidate/interviews", icon: CalendarDays },
+      { label: "Lời mời ứng tuyển", path: "/candidate/invitations", icon: Mail },
+      { label: "Tin nhắn", path: "/candidate/messages", icon: MessageSquare },
     ],
   },
   { label: "Thông báo", path: "/candidate/notifications", icon: Bell },
@@ -59,10 +65,14 @@ export const recruiterMenu: MenuItem[] = [
     children: [
       { label: "Tất cả ứng viên", path: "/recruiter/candidates", icon: Users },
       { label: "Hồ sơ đã lưu", path: "/recruiter/saved-candidates", icon: Inbox },
+      { label: "Lịch phỏng vấn", path: "/recruiter/interviews", icon: CalendarDays },
+      { label: "Lời mời đã gửi", path: "/recruiter/invitations", icon: Mail },
+      { label: "Tin nhắn", path: "/recruiter/messages", icon: MessageSquare },
     ],
   },
   { label: "Báo cáo", path: "/recruiter/reports", icon: BarChart3 },
   { label: "Hồ sơ công ty", path: "/recruiter/company", icon: Building2 },
+  { label: "Thông báo", path: "/recruiter/settings/notifications", icon: Bell },
   { label: "Cài đặt", path: "/recruiter/settings", icon: Settings },
 ];
 

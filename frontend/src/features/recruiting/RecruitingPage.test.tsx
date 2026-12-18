@@ -14,6 +14,10 @@ import type { Interview, Invitation } from "./recruitingApi";
 import type { UserRole } from "../../types/auth";
 
 vi.mock("../../services/api/httpClient", () => ({ httpClient: { get: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
+vi.mock("./recruitingContext", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./recruitingContext")>();
+  return { ...actual, useRecruitingContext: () => ({ companies: {}, students: {}, jobs: {} }) };
+});
 const baseInterview: Interview = { id: 21, applicationId: 9, companyId: 7, studentId: 4, jobId: 8, title: "Phỏng vấn Backend thật", scheduledAt: "2099-11-20T09:30:00", durationMinutes: 60, meetingType: "ONLINE", locationOrLink: "https://meet.example.test/real", notes: "Ghi chú đã lưu", status: "SCHEDULED", createdAt: "2026-11-11T10:00:00", updatedAt: "2026-11-11T10:00:00" };
 const baseInvitation: Invitation = { id: 31, companyId: 7, studentId: 4, jobId: 8, message: "Mời bạn ứng tuyển Backend", status: "PENDING", createdAt: "2026-11-11T10:00:00", updatedAt: "2026-11-11T10:00:00" };
 const application = { id: 9, studentId: 4, studentName: "Ứng viên được phép", jobId: 8, jobTitle: "Backend Intern", status: "REVIEWED" };
