@@ -114,10 +114,8 @@ export function AdminDashboardPage() {
     { label: "Tổng doanh nghiệp", value: data.totalCompanies, icon: <Building2 /> },
     { label: "Tổng việc làm", value: data.totalJobs, icon: <BriefcaseBusiness /> },
     { label: "Tổng đơn ứng tuyển", value: data.totalApplications, icon: <FileText /> },
-    { label: "CV đã tải lên", value: 0, icon: <FileText /> },
     { label: "Tin chờ duyệt", value: data.jobStatusCounts.PENDING_APPROVAL, icon: <AlertTriangle /> },
     { label: "Công ty chờ xác thực", value: data.pendingCompanies, icon: <Building2 /> },
-    { label: "Báo cáo chưa xử lý", value: 0, icon: <AlertTriangle /> },
   ];
 
   const statusChartData = buildStatusChartData(data.jobStatusCounts, data.activeJobs);
@@ -150,7 +148,7 @@ export function AdminDashboardPage() {
         </div>
       ) : null}
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {stats.map((stat) => (
           <Card key={stat.label} className="transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card">
             <div className="flex items-start gap-3.5">

@@ -28,31 +28,69 @@ interface CandidateRankingTableProps {
 
 export function CandidateRankingTable({ results, savedApplicationIds, onAnalyze, onSave, label }: CandidateRankingTableProps) {
   return (
-    <RecruiterDataTable
-      label={label}
-      rows={results}
-      getRowKey={(result) => `${result.applicationId}-${result.rankingTier}-${result.tierRankPosition}-${result.id}`}
-      columns={[
-        { key: "rank", header: "Hạng trong nhóm", render: (result) => <strong className={`inline-flex h-10 min-w-10 items-center justify-center rounded-xl px-2 tabular-nums ${result.rankingTier === "FALLBACK" ? "bg-amber-50 text-amber-900" : "bg-brand-50 text-brand-800"}`}>{result.tierRankPosition ? `#${result.tierRankPosition}` : "—"}</strong> },
-        { key: "candidate", header: "Ứng viên", render: (result) => <CandidateCell result={result} /> },
-        { key: "score", header: "Kết quả đối sánh", render: (result) => <ScoreCell result={result} /> },
-        { key: "matched", header: "Kỹ năng phù hợp", render: (result) => <SkillChips skills={result.matchedSkills} /> },
-        { key: "missing", header: "Kỹ năng thiếu", render: (result) => <SkillChips skills={result.missingSkills} tone="warning" /> },
-        { key: "status", header: "Trạng thái", render: (result) => <div className="min-w-24 whitespace-nowrap"><StatusBadge label={applicationStatusLabels[result.applicationStatus]} tone={statusTone(result.applicationStatus)} /></div> },
-        { key: "actions", header: "Thao tác", render: (result) => <Actions result={result} saved={savedApplicationIds.has(result.applicationId)} onAnalyze={onAnalyze} onSave={onSave} /> },
-      ]}
-    />
+    <div className="xl:[&_table]:w-full xl:[&_table]:table-fixed xl:[&_table_th]:!px-2.5 xl:[&_table_th]:!py-3 xl:[&_table_th]:!whitespace-normal xl:[&_table_td]:!px-2.5 xl:[&_table_td]:!py-3.5 xl:[&_table_td]:align-top xl:[&_table_th:nth-child(1)]:w-16 xl:[&_table_th:nth-child(2)]:w-[21%] xl:[&_table_th:nth-child(3)]:w-[21%] xl:[&_table_th:nth-child(5)]:w-[104px] xl:[&_table_th:nth-child(6)]:w-[118px]">
+      <RecruiterDataTable
+        label={label}
+        rows={results}
+        getRowKey={(result) => `${result.applicationId}-${result.rankingTier}-${result.tierRankPosition}-${result.id}`}
+        columns={[
+          {
+            key: "rank",
+            header: "Hạng",
+            render: (result) => (
+              <strong
+                className={`inline-flex h-9 min-w-9 items-center justify-center rounded-xl px-2 text-sm tabular-nums ${
+                  result.rankingTier === "FALLBACK" ? "bg-amber-50 text-amber-900" : "bg-brand-50 text-brand-800"
+                }`}
+              >
+                {result.tierRankPosition ? `#${result.tierRankPosition}` : "—"}
+              </strong>
+            ),
+          },
+          { key: "candidate", header: "Ứng viên", render: (result) => <CandidateCell result={result} /> },
+          { key: "score", header: "Kết quả đối sánh", render: (result) => <ScoreCell result={result} /> },
+          { key: "skills", header: "Kỹ năng phù hợp / thiếu", render: (result) => <SkillComparisonCell result={result} /> },
+          {
+            key: "status",
+            header: "Trạng thái",
+            render: (result) => (
+              <div className="whitespace-nowrap">
+                <StatusBadge label={applicationStatusLabels[result.applicationStatus]} tone={statusTone(result.applicationStatus)} />
+              </div>
+            ),
+          },
+          {
+            key: "actions",
+            header: "Thao tác",
+            render: (result) => (
+              <Actions
+                result={result}
+                saved={savedApplicationIds.has(result.applicationId)}
+                onAnalyze={onAnalyze}
+                onSave={onSave}
+              />
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }
 
 function CandidateCell({ result }: { result: CandidateRankingResult }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 xl:min-w-48">
-      <Avatar name={result.studentName || result.studentEmail} />
-      <div className="min-w-0">
-        <p className="font-medium text-slate-900">{result.studentName}</p>
-        <p className="truncate text-xs text-slate-500">{result.studentEmail}</p>
-        <p className="mt-1 max-w-56 truncate text-xs text-slate-500" title={result.cvFileName || undefined}>{result.cvFileName || "Chưa có CV"}</p>
+    <div className="flex min-w-0 items-start gap-2.5">
+      <div className="hidden shrink-0 2xl:block">
+        <Avatar name={result.studentName || result.studentEmail} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold leading-snug text-slate-900 break-words">{result.studentName}</p>
+        <p className="mt-0.5 truncate text-xs text-slate-500" title={result.studentEmail}>
+          {result.studentEmail}
+        </p>
+        <p className="mt-1 truncate text-xs text-slate-500" title={result.cvFileName || undefined}>
+          {result.cvFileName || "Chưa có CV"}
+        </p>
       </div>
     </div>
   );
@@ -63,16 +101,41 @@ function ScoreCell({ result }: { result: CandidateRankingResult }) {
   const matchBand = result.rankingTier === "PRIMARY" ? getEmpiricalMatchBand(result) : null;
 
   return (
-    <div className={`min-w-28 rounded-xl border p-3 ${result.rankingTier === "FALLBACK" ? "border-amber-200 bg-amber-50/60" : "border-brand-100 bg-brand-50/60"}`}>
-      <p className={`text-xs font-semibold ${result.rankingTier === "FALLBACK" ? "text-amber-900" : "text-brand-700"}`}>{presentation.label}</p>
-      <p className="mt-1 text-xl font-bold tabular-nums text-slate-950">{formatScore(presentation.value)}</p>
-      <ScoreMeter value={presentation.value} label={presentation.label} tier={result.rankingTier} />
+    <div
+      className={`rounded-xl border p-2.5 ${
+        result.rankingTier === "FALLBACK" ? "border-amber-200 bg-amber-50/60" : "border-brand-100 bg-brand-50/60"
+      }`}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+        <p className={`text-[11px] font-semibold uppercase tracking-wide ${result.rankingTier === "FALLBACK" ? "text-amber-900" : "text-brand-700"}`}>
+          {presentation.label}
+        </p>
+        <p className="whitespace-nowrap text-lg font-extrabold tabular-nums text-slate-950">{formatScore(presentation.value)}</p>
+      </div>
+      <div className="mt-1">
+        <ScoreMeter value={presentation.value} label={presentation.label} tier={result.rankingTier} />
+      </div>
       {matchBand ? <div className="mt-1.5"><StatusBadge label={matchBand.label} tone={matchBand.tone} /></div> : null}
       {result.rankingTier === "FALLBACK" ? <p className="mt-1 text-xs text-amber-900">Chỉ đối sánh kỹ năng</p> : null}
-      <div className="mt-1 space-y-0.5 text-xs leading-5 text-slate-500">
-        <p>Điểm tổng thể: {formatScore(result.overallScore)}</p>
-        <p>Điểm nội dung: {formatScore(result.textScore)}</p>
-        <p>Điểm kỹ năng: {formatScore(result.skillScore)}</p>
+      <div className="mt-1.5 space-y-0.5 text-xs leading-5 text-slate-600">
+        <p className="tabular-nums">Điểm tổng thể: {formatScore(result.overallScore)}</p>
+        <p className="tabular-nums">Điểm nội dung: {formatScore(result.textScore)}</p>
+        <p className="tabular-nums">Điểm kỹ năng: {formatScore(result.skillScore)}</p>
+      </div>
+    </div>
+  );
+}
+
+function SkillComparisonCell({ result }: { result: CandidateRankingResult }) {
+  return (
+    <div className="space-y-2">
+      <div>
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Phù hợp</p>
+        <SkillChips skills={result.matchedSkills} />
+      </div>
+      <div>
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-amber-800">Thiếu</p>
+        <SkillChips skills={result.missingSkills} tone="warning" />
       </div>
     </div>
   );
@@ -81,7 +144,7 @@ function ScoreCell({ result }: { result: CandidateRankingResult }) {
 function SkillChips({ skills, tone = "neutral" }: { skills: string[]; tone?: "neutral" | "warning" }) {
   if (!skills.length) return <span className="text-xs text-slate-500">Không có dữ liệu</span>;
   return (
-    <div className="flex max-w-56 flex-wrap gap-1">
+    <div className="flex flex-wrap gap-1">
       {skills.slice(0, 3).map((skill) => <StatusBadge key={skill} label={skill} tone={tone} />)}
       {skills.length > 3 ? <StatusBadge label={`+${skills.length - 3}`} /> : null}
     </div>
@@ -96,10 +159,10 @@ interface ActionsProps {
 }
 
 function Actions({ result, saved, onAnalyze, onSave }: ActionsProps) {
-  const buttonClass = "w-full justify-start whitespace-nowrap px-3";
+  const buttonClass = "w-full justify-start whitespace-nowrap px-2";
 
   return (
-    <div className="grid w-28 gap-1.5">
+    <div className="grid w-full gap-1.5">
       <Link to={`/recruiter/candidates/${result.applicationId}`} className="block">
         <Button className={buttonClass} size="sm" variant="secondary" icon={<Eye size={14} />}>Chi tiết</Button>
       </Link>
