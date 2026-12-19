@@ -11,6 +11,7 @@ import {
   getCandidateRankingRuns,
   saveRankingCandidate,
 } from "../../features/recruiter/candidate-ranking/candidateRankingApi";
+import { listAllSavedCandidates, type SavedCandidate } from "../../features/recruiter/saved-candidates/savedCandidatesApi";
 import { RecruiterCandidateRankingPage } from "./RecruiterCandidateRankingPage";
 
 vi.mock("../../features/recruiter/candidate-ranking/candidateRankingApi", () => ({
@@ -21,12 +22,21 @@ vi.mock("../../features/recruiter/candidate-ranking/candidateRankingApi", () => 
   saveRankingCandidate: vi.fn(),
 }));
 
+vi.mock("../../features/recruiter/saved-candidates/savedCandidatesApi", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../features/recruiter/saved-candidates/savedCandidatesApi")>();
+  return {
+    ...original,
+    listAllSavedCandidates: vi.fn(),
+  };
+});
+
 const api = {
   create: vi.mocked(createCandidateRankingRun),
   job: vi.mocked(getCandidateRankingJob),
   run: vi.mocked(getCandidateRankingRun),
   runs: vi.mocked(getCandidateRankingRuns),
   save: vi.mocked(saveRankingCandidate),
+  listSaved: vi.mocked(listAllSavedCandidates),
 };
 
 function renderPage() {
@@ -51,14 +61,33 @@ function configureEmptyPage() {
   api.job.mockResolvedValue(rankingJob);
   api.runs.mockResolvedValue([]);
   api.create.mockResolvedValue(makeDetail({ results: [] }));
-  api.save.mockResolvedValue(undefined);
+  api.save.mockResolvedValue({
+    id: 1,
+    applicationId: 303,
+    applicationStatus: "PENDING",
+    revision: 0,
+    studentId: 7,
+    studentName: "Nguyen An",
+    studentEmail: "an@example.com",
+    university: null,
+    major: null,
+    headline: null,
+    jobId: 42,
+    jobTitle: "Frontend Engineer",
+    cvFileId: 1,
+    cvFileName: "nguyen-an.pdf",
+    note: null,
+    savedAt: "2026-12-19T10:00:00",
+    updatedAt: "2026-12-19T10:00:00",
+  } satisfies SavedCandidate);
+  api.listSaved.mockResolvedValue([]);
 }
 
 function configureRun(run = makeRun(), results = [makeResult()]) {
   api.job.mockResolvedValue(rankingJob);
   api.runs.mockResolvedValue([run]);
   api.run.mockResolvedValue({ run, results });
-  api.save.mockResolvedValue(undefined);
+  api.listSaved.mockResolvedValue([]);
   return { run, results };
 }
 

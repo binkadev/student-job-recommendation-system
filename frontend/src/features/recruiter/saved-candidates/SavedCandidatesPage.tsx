@@ -17,7 +17,15 @@ import { Modal } from "../../../components/ui/Modal";
 import { useAsyncData } from "../../../hooks/useAsyncData";
 import { useToast } from "../../../hooks/useToast";
 import { RecruiterDataTable } from "../RecruiterDataTable";
-import { applicationStatusLabels, listSavedCandidates, removeSavedCandidate, updateSavedNote, type SavedCandidate } from "./savedCandidatesApi";
+import {
+  applicationStatusLabels,
+  listSavedCandidates,
+  notifySavedCandidatesChanged,
+  removeSavedCandidate,
+  subscribeSavedCandidatesChanged,
+  updateSavedNote,
+  type SavedCandidate,
+} from "./savedCandidatesApi";
 import { useCandidateMutation } from "./useCandidateMutation";
 
 export function SavedCandidatesPage({ embedded = false }: { embedded?: boolean } = {}) {
@@ -34,15 +42,10 @@ export function SavedCandidatesPage({ embedded = false }: { embedded?: boolean }
   const query = useAsyncData(() => listSavedCandidates({ page, size, keyword: keyword.trim() || undefined, applicationStatus: status || undefined, jobId: jobId || undefined }), [page, size, keyword, status, jobId, reload]);
   const data = query.data;
   // Backend filtering/counting/pagination; never filter an already limited client result.
-  useEffect(() => {
-    const refresh = () => setReload(value => value + 1);
-    const changed = (event: StorageEvent) => { if (event.key === "job-system:saved-candidates-changed") refresh(); };
-    window.addEventListener("focus", refresh); window.addEventListener("storage", changed);
-    return () => { window.removeEventListener("focus", refresh); window.removeEventListener("storage", changed); };
-  }, []);
+  useEffect(() => subscribeSavedCandidatesChanged(() => setReload(value => value + 1)), []);
   function changed(title: string) {
     setEditing(null); setRemoving(null); setReload(value => value + 1);
-    localStorage.setItem("job-system:saved-candidates-changed", String(Date.now()));
+    notifySavedCandidatesChanged();
     showToast({ type: "success", title });
   }
   function edit(candidate: SavedCandidate) {
@@ -74,6 +77,9 @@ export function SavedCandidatesPage({ embedded = false }: { embedded?: boolean }
         <Button variant="secondary" disabled={mutation.pending || query.loading} onClick={() => setReload(value => value + 1)}>Tải lại danh sách</Button>
         {keyword || status || jobId ? <Button variant="ghost" onClick={() => { setKeyword(""); setStatus(""); setJobId(""); setPage(1); }}>Xóa bộ lọc</Button> : null}
       </div>
+      <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600" data-testid="saved-candidates-source-scope-note">
+        Mỗi ứng viên được lưu duy nhất một lần theo công ty và gắn với <strong>đơn ứng tuyển nguồn</strong> tại thời điểm lưu ban đầu. Các bộ lọc <strong>Trạng thái đơn nguồn</strong> và <strong>Mã Job nguồn</strong> đối chiếu theo đơn nguồn này (nếu ứng viên ứng tuyển thêm vị trí khác sau đó, hồ sơ vẫn hiển thị dưới đơn nguồn ban đầu).
+      </p>
     </Card>
     <Card className="mt-5">
       {query.loading ? <LoadingState /> : query.error ? <ErrorState message={query.error} /> : <>

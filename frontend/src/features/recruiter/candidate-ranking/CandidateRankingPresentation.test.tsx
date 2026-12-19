@@ -20,7 +20,7 @@ describe("Recruiter V3 presentation", () => {
 
   it("preserves Backend row order and displays separate tier ranks", () => {
     const results = [makeResult({ id: "a", applicationId: "101", tierRankPosition: 8 }), makeResult({ id: "b", applicationId: "102", tierRankPosition: 2 })];
-    render(<MemoryRouter><CandidateRankingTable results={results} savedApplicationIds={new Set()} onAnalyze={vi.fn()} onSave={vi.fn()} /></MemoryRouter>);
+    render(<MemoryRouter><CandidateRankingTable results={results} savedStudentIds={new Set()} onAnalyze={vi.fn()} onSave={vi.fn()} /></MemoryRouter>);
     const rows = screen.getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent("#8");
     expect(rows[1]).toHaveTextContent("#2");

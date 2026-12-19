@@ -13,7 +13,8 @@ function renderTable(result = makeResult(), overrides: Partial<React.ComponentPr
     <MemoryRouter>
       <CandidateRankingTable
         results={[result]}
-        savedApplicationIds={new Set()}
+        savedByStudentId={new Map()}
+        savedStudentIds={new Set()}
         onAnalyze={vi.fn()}
         onSave={vi.fn()}
         {...overrides}
@@ -53,8 +54,8 @@ describe("CandidateRankingTable", () => {
     expect(screen.getByRole("link", { name: "Chi tiết" })).toHaveAttribute("href", "/recruiter/candidates/555");
   });
 
-  it("displays the saved state and disables the save action", () => {
-    renderTable(makeResult({ applicationId: "101" }), { savedApplicationIds: new Set(["101"]) });
+  it("displays the saved state by studentId and disables the save action", () => {
+    renderTable(makeResult({ applicationId: "101", studentId: "7" }), { savedStudentIds: new Set(["7"]) });
 
     expect(screen.getByRole("button", { name: "Đã lưu" })).toBeDisabled();
   });
