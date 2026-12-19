@@ -9,6 +9,7 @@ import {
   type PageResponse,
 } from "./candidateRankingMappers";
 import type { CandidateRankingJob, CandidateRankingRunDetail } from "./candidateRankingTypes";
+import type { SavedCandidate } from "../saved-candidates/savedCandidatesApi";
 
 interface ApiResponse<T> {
   success: boolean;
@@ -56,11 +57,12 @@ export async function openCandidateRankingCv(applicationId: string) {
   window.setTimeout(() => window.URL.revokeObjectURL(blobUrl), 60_000);
 }
 
-export async function saveRankingCandidate(applicationId: string) {
-  await httpClient.post<ApiResponse<unknown>>("/companies/me/saved-candidates", {
+export async function saveRankingCandidate(applicationId: string): Promise<SavedCandidate> {
+  const response = await httpClient.post<ApiResponse<SavedCandidate>>("/companies/me/saved-candidates", {
     applicationId: Number(applicationId),
     note: null,
   });
+  return response.data.data;
 }
 
 export async function updateRankingApplicationStatus(applicationId: string, status: string) {

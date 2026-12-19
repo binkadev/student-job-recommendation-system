@@ -8,6 +8,7 @@ import { getEmpiricalMatchBand, getScorePresentation } from "../../shared/rankin
 import { ScoreMeter } from "../../shared/ranking/ScoreMeter";
 import { formatScore } from "./candidateRankingMappers";
 import type { CandidateRankingApplicationStatus, CandidateRankingResult } from "./candidateRankingTypes";
+import type { SavedCandidate } from "../saved-candidates/savedCandidatesApi";
 
 const applicationStatusLabels: Record<CandidateRankingApplicationStatus | "UNKNOWN", string> = {
   PENDING: "Chờ xử lý",
@@ -21,14 +22,26 @@ const applicationStatusLabels: Record<CandidateRankingApplicationStatus | "UNKNO
 interface CandidateRankingTableProps {
   label?: string;
   results: CandidateRankingResult[];
-  savedApplicationIds: Set<string>;
+  savedByStudentId?: Map<string, SavedCandidate>;
+  savedStudentIds?: Set<string>;
+  savingStudentIds?: Set<string>;
+  saveDisabled?: boolean;
   onAnalyze: (result: CandidateRankingResult) => void;
   onSave: (result: CandidateRankingResult) => void;
 }
 
-export function CandidateRankingTable({ results, savedApplicationIds, onAnalyze, onSave, label }: CandidateRankingTableProps) {
+export function CandidateRankingTable({
+  results,
+  savedByStudentId,
+  savedStudentIds,
+  savingStudentIds,
+  saveDisabled = false,
+  onAnalyze,
+  onSave,
+  label,
+}: CandidateRankingTableProps) {
   return (
-    <div className="xl:[&_table]:w-full xl:[&_table]:table-fixed xl:[&_table_th]:!px-2.5 xl:[&_table_th]:!py-3 xl:[&_table_th]:!whitespace-normal xl:[&_table_td]:!px-2.5 xl:[&_table_td]:!py-3.5 xl:[&_table_td]:align-top xl:[&_table_th:nth-child(1)]:w-16 xl:[&_table_th:nth-child(2)]:w-[21%] xl:[&_table_th:nth-child(3)]:w-[21%] xl:[&_table_th:nth-child(5)]:w-[104px] xl:[&_table_th:nth-child(6)]:w-[118px]">
+    <div className="xl:[&_table]:w-full xl:[&_table]:table-fixed xl:[&_table_th]:!px-2.5 xl:[&_table_th]:!py-3 xl:[&_table_th]:!whitespace-normal xl:[&_table_td]:!px-2.5 xl:[&_table_td]:!py-3.5 xl:[&_table_td]:align-top xl:[&_table_th:nth-child(1)]:w-16 xl:[&_table_th:nth-child(2)]:w-[21%] xl:[&_table_th:nth-child(3)]:w-[21%] xl:[&_table_th:nth-child(5)]:w-[104px] xl:[&_table_th:nth-child(6)]:w-[144px]">
       <RecruiterDataTable
         label={label}
         rows={results}
@@ -62,14 +75,22 @@ export function CandidateRankingTable({ results, savedApplicationIds, onAnalyze,
           {
             key: "actions",
             header: "Thao tác",
-            render: (result) => (
-              <Actions
-                result={result}
-                saved={savedApplicationIds.has(result.applicationId)}
-                onAnalyze={onAnalyze}
-                onSave={onSave}
-              />
-            ),
+            render: (result) => {
+              const savedRecord = savedByStudentId?.get(result.studentId);
+              const saved = Boolean(savedRecord) || Boolean(savedStudentIds?.has(result.studentId));
+              const saving = Boolean(savingStudentIds?.has(result.studentId));
+              return (
+                <Actions
+                  result={result}
+                  saved={saved}
+                  savedRecord={savedRecord}
+                  saving={saving}
+                  saveDisabled={saveDisabled}
+                  onAnalyze={onAnalyze}
+                  onSave={onSave}
+                />
+              );
+            },
           },
         ]}
       />
@@ -154,12 +175,16 @@ function SkillChips({ skills, tone = "neutral" }: { skills: string[]; tone?: "ne
 interface ActionsProps {
   result: CandidateRankingResult;
   saved: boolean;
+  savedRecord?: SavedCandidate;
+  saving: boolean;
+  saveDisabled: boolean;
   onAnalyze: (result: CandidateRankingResult) => void;
   onSave: (result: CandidateRankingResult) => void;
 }
 
-function Actions({ result, saved, onAnalyze, onSave }: ActionsProps) {
+function Actions({ result, saved, savedRecord, saving, saveDisabled, onAnalyze, onSave }: ActionsProps) {
   const buttonClass = "w-full justify-start whitespace-nowrap px-2";
+  const savedFromAnotherApplication = Boolean(savedRecord && String(savedRecord.applicationId) !== result.applicationId);
 
   return (
     <div className="grid w-full gap-1.5">
@@ -167,7 +192,27 @@ function Actions({ result, saved, onAnalyze, onSave }: ActionsProps) {
         <Button className={buttonClass} size="sm" variant="secondary" icon={<Eye size={14} />}>Chi tiết</Button>
       </Link>
       <Button className={buttonClass} size="sm" variant="secondary" icon={<Search size={14} />} onClick={() => onAnalyze(result)}>Phân tích</Button>
-      <Button className={buttonClass} size="sm" variant="secondary" icon={saved ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />} disabled={saved} onClick={() => onSave(result)}>{saved ? "Đã lưu" : "Lưu"}</Button>
+      <Button
+        className={buttonClass}
+        size="sm"
+        variant="secondary"
+        loading={saving}
+        icon={saved ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />}
+        disabled={saved || saving || saveDisabled}
+        title={savedFromAnotherApplication && savedRecord ? `Đã lưu từ Đơn #${savedRecord.applicationId} · ${savedRecord.jobTitle}` : undefined}
+        onClick={() => onSave(result)}
+      >
+        {saved ? "Đã lưu" : "Lưu"}
+      </Button>
+      {savedFromAnotherApplication && savedRecord ? (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] leading-4 text-slate-600" data-testid={`ranking-saved-source-${result.applicationId}`}>
+          <span>Từ Đơn #{savedRecord.applicationId}</span>
+          {" · "}
+          <Link to="/recruiter/saved-candidates" className="font-medium text-brand-700 underline underline-offset-2">
+            Hồ sơ đã lưu
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

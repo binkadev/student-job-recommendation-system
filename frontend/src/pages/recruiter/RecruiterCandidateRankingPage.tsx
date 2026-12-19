@@ -29,12 +29,25 @@ import { CandidateRankingRunHistory } from "../../features/recruiter/candidate-r
 import { CandidateRankingSummary } from "../../features/recruiter/candidate-ranking/CandidateRankingSummary";
 import { CandidateRankingTable } from "../../features/recruiter/candidate-ranking/CandidateRankingTable";
 import type { CandidateRankingResult } from "../../features/recruiter/candidate-ranking/candidateRankingTypes";
+import {
+  indexSavedCandidatesByStudentId,
+  isSavedCandidateAlreadyExistsError,
+  listAllSavedCandidates,
+  notifySavedCandidatesChanged,
+  subscribeSavedCandidatesChanged,
+  type SavedCandidate,
+} from "../../features/recruiter/saved-candidates/savedCandidatesApi";
 import { useAsyncData } from "../../hooks/useAsyncData";
 import { useToast } from "../../hooks/useToast";
+import { AUTH_TOKEN_STORAGE_KEY } from "../../services/api/httpClient";
 import { getApiErrorMessage } from "../../utils/apiErrors";
 import { isValidCandidateRankingLimits } from "./candidateRankingLimits";
 
 export function RecruiterCandidateRankingPage() {
+  return <RecruiterCandidateRankingWorkspace key={window.sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY) ?? "anonymous"} />;
+}
+
+function RecruiterCandidateRankingWorkspace() {
   const { jobId = "" } = useParams();
   const { showToast } = useToast();
   const [reloadKey, setReloadKey] = useState(0);
@@ -48,10 +61,36 @@ export function RecruiterCandidateRankingPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedRunId, setSelectedRunId] = useState("");
   const [analysisResult, setAnalysisResult] = useState<CandidateRankingResult | null>(null);
-  const [savedApplicationIds, setSavedApplicationIds] = useState<Set<string>>(() => new Set());
+  const [savedReloadKey, setSavedReloadKey] = useState(0);
+  const [localSavedByStudentId, setLocalSavedByStudentId] = useState<Map<string, SavedCandidate>>(() => new Map());
+  const [localSavedStudentIds, setLocalSavedStudentIds] = useState<Set<string>>(() => new Set());
+  const [savingStudentIds, setSavingStudentIds] = useState<Set<string>>(() => new Set());
+  const savingStudentsRef = useRef<Set<string>>(new Set());
+  const selfNotifyRef = useRef(false);
 
   const jobQuery = useAsyncData(() => getCandidateRankingJob(jobId), [jobId]);
   const runsQuery = useAsyncData(() => getCandidateRankingRuns(jobId), [jobId, reloadKey]);
+  const savedCandidatesQuery = useAsyncData(() => listAllSavedCandidates(), [savedReloadKey]);
+  const savedByStudentId = useMemo(() => {
+    const merged = indexSavedCandidatesByStudentId(savedCandidatesQuery.data ?? []);
+    for (const [studentId, saved] of localSavedByStudentId.entries()) {
+      if (!merged.has(studentId)) merged.set(studentId, saved);
+    }
+    return merged;
+  }, [savedCandidatesQuery.data, localSavedByStudentId]);
+  const savedStudentIds = useMemo(() => {
+    const ids = new Set<string>(savedByStudentId.keys());
+    for (const studentId of localSavedStudentIds) ids.add(studentId);
+    return ids;
+  }, [savedByStudentId, localSavedStudentIds]);
+  useEffect(() => subscribeSavedCandidatesChanged(() => {
+    if (!alive()) return;
+    if (!selfNotifyRef.current) {
+      setLocalSavedByStudentId(new Map());
+      setLocalSavedStudentIds(new Set());
+    }
+    setSavedReloadKey((current) => current + 1);
+  }), [alive]);
   const latestRunId = runsQuery.data?.[0]?.id ?? "";
   const effectiveRunId = selectedRunId || latestRunId;
   const runDetailQuery = useAsyncData(
@@ -114,12 +153,61 @@ export function RecruiterCandidateRankingPage() {
   }
 
   async function saveCandidate(result: CandidateRankingResult) {
+    const studentKey = result.studentId;
+    if (
+      !studentKey
+      || savedCandidatesQuery.loading
+      || Boolean(savedCandidatesQuery.error)
+      || savedStudentIds.has(studentKey)
+      || savingStudentsRef.current.has(studentKey)
+      || !alive()
+    ) {
+      return;
+    }
+
+    savingStudentsRef.current.add(studentKey);
+    setSavingStudentIds((current) => new Set(current).add(studentKey));
     try {
-      await saveRankingCandidate(result.applicationId);
-      setSavedApplicationIds((current) => new Set(current).add(result.applicationId));
+      const created = await saveRankingCandidate(result.applicationId);
+      if (!alive()) return;
+      setLocalSavedStudentIds((current) => new Set(current).add(studentKey));
+      if (created && created.studentId != null) {
+        setLocalSavedByStudentId((current) => {
+          const next = new Map(current);
+          next.set(String(created.studentId), created);
+          return next;
+        });
+      }
+      setSavedReloadKey((current) => current + 1);
+      selfNotifyRef.current = true;
+      notifySavedCandidatesChanged();
+      selfNotifyRef.current = false;
       showToast({ type: "success", title: "Đã lưu hồ sơ ứng viên", message: result.studentName });
     } catch (error) {
-      showToast({ type: "error", title: "Không thể lưu hồ sơ", message: getApiErrorMessage(error) });
+      if (!alive()) return;
+      if (isSavedCandidateAlreadyExistsError(error)) {
+        setLocalSavedStudentIds((current) => new Set(current).add(studentKey));
+        setSavedReloadKey((current) => current + 1);
+        selfNotifyRef.current = true;
+        notifySavedCandidatesChanged();
+        selfNotifyRef.current = false;
+        showToast({
+          type: "info",
+          title: "Ứng viên đã được lưu trước đó",
+          message: "Hồ sơ của ứng viên này đã nằm trong danh sách Hồ sơ đã lưu của công ty.",
+        });
+      } else {
+        showToast({ type: "error", title: "Không thể lưu hồ sơ", message: getApiErrorMessage(error) });
+      }
+    } finally {
+      savingStudentsRef.current.delete(studentKey);
+      if (alive()) {
+        setSavingStudentIds((current) => {
+          const next = new Set(current);
+          next.delete(studentKey);
+          return next;
+        });
+      }
     }
   }
 
@@ -211,13 +299,28 @@ export function RecruiterCandidateRankingPage() {
           {run.status === "SUCCESS" && results.length === 0 ? (
             <Card><EmptyState message="Chưa có ứng viên đủ điều kiện hoặc chưa vượt ngưỡng xếp hạng." /></Card>
           ) : null}
+          {savedCandidatesQuery.error ? (
+            <Card className="border-amber-200 bg-amber-50">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p role="alert" className="text-sm text-amber-900">
+                  Chưa tải được danh sách hồ sơ đã lưu. Tải lại trạng thái lưu trước khi lưu ứng viên để tránh gửi yêu cầu trùng.
+                </p>
+                <Button size="sm" variant="secondary" onClick={() => setSavedReloadKey((current) => current + 1)}>
+                  Tải lại trạng thái lưu
+                </Button>
+              </div>
+            </Card>
+          ) : null}
           {results.length ? (
             <>
               <RankingTierSection
                 title="Phù hợp tổng thể"
                 description="Ứng viên có đủ bằng chứng nội dung và kỹ năng để tính Match Score."
                 results={primaryResults}
-                savedApplicationIds={savedApplicationIds}
+                savedByStudentId={savedByStudentId}
+                savedStudentIds={savedStudentIds}
+                savingStudentIds={savingStudentIds}
+                saveDisabled={savedCandidatesQuery.loading || Boolean(savedCandidatesQuery.error)}
                 onAnalyze={setAnalysisResult}
                 onSave={(result) => void saveCandidate(result)}
               />
@@ -225,7 +328,10 @@ export function RecruiterCandidateRankingPage() {
                 title="Đối sánh kỹ năng"
                 description="Ứng viên được xếp theo mức đáp ứng kỹ năng, không so sánh chéo với nhóm phù hợp tổng thể."
                 results={fallbackResults}
-                savedApplicationIds={savedApplicationIds}
+                savedByStudentId={savedByStudentId}
+                savedStudentIds={savedStudentIds}
+                savingStudentIds={savingStudentIds}
+                saveDisabled={savedCandidatesQuery.loading || Boolean(savedCandidatesQuery.error)}
                 onAnalyze={setAnalysisResult}
                 onSave={(result) => void saveCandidate(result)}
               />
@@ -234,7 +340,10 @@ export function RecruiterCandidateRankingPage() {
                   title="Kết quả lịch sử"
                   description="Kết quả cũ chưa có ngữ nghĩa xếp hạng V3 đầy đủ; điểm chỉ dùng để tham khảo lịch sử."
                   results={legacyResults}
-                  savedApplicationIds={savedApplicationIds}
+                  savedByStudentId={savedByStudentId}
+                  savedStudentIds={savedStudentIds}
+                  savingStudentIds={savingStudentIds}
+                  saveDisabled={savedCandidatesQuery.loading || Boolean(savedCandidatesQuery.error)}
                   onAnalyze={setAnalysisResult}
                   onSave={(result) => void saveCandidate(result)}
                 />
@@ -253,14 +362,20 @@ function RankingTierSection({
   title,
   description,
   results,
-  savedApplicationIds,
+  savedByStudentId,
+  savedStudentIds,
+  savingStudentIds,
+  saveDisabled,
   onAnalyze,
   onSave,
 }: {
   title: string;
   description: string;
   results: CandidateRankingResult[];
-  savedApplicationIds: Set<string>;
+  savedByStudentId: Map<string, SavedCandidate>;
+  savedStudentIds: Set<string>;
+  savingStudentIds: Set<string>;
+  saveDisabled: boolean;
   onAnalyze: (result: CandidateRankingResult) => void;
   onSave: (result: CandidateRankingResult) => void;
 }) {
@@ -279,7 +394,10 @@ function RankingTierSection({
       <CandidateRankingTable
         label={`Ứng viên: ${title}`}
         results={results}
-        savedApplicationIds={savedApplicationIds}
+        savedByStudentId={savedByStudentId}
+        savedStudentIds={savedStudentIds}
+        savingStudentIds={savingStudentIds}
+        saveDisabled={saveDisabled}
         onAnalyze={onAnalyze}
         onSave={onSave}
       />

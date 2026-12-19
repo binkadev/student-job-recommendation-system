@@ -25,7 +25,17 @@ import { useAsyncData } from "../../hooks/useAsyncData";
 import { useToast } from "../../hooks/useToast";
 import { AUTH_TOKEN_STORAGE_KEY, httpClient } from "../../services/api/httpClient";
 import { SavedCandidatesPage } from "../../features/recruiter/saved-candidates/SavedCandidatesPage";
-import { updateSavedNote, type SavedCandidate } from "../../features/recruiter/saved-candidates/savedCandidatesApi";
+import {
+  formatSavedSourceLabel,
+  indexSavedCandidatesByStudentId,
+  isSavedCandidateAlreadyExistsError,
+  listAllSavedCandidates,
+  notifySavedCandidatesChanged,
+  saveCandidateByApplication,
+  subscribeSavedCandidatesChanged,
+  updateSavedNote,
+  type SavedCandidate,
+} from "../../features/recruiter/saved-candidates/savedCandidatesApi";
 import { useCandidateMutation } from "../../features/recruiter/saved-candidates/useCandidateMutation";
 import { getApiErrorMessage } from "../../utils/apiErrors";
 
@@ -232,6 +242,7 @@ function ApplicationsListPage({
   const [updating, setUpdating] = useState(false);
   const [sortOrder, setSortOrder] = useState("appliedAt,desc");
   const [savedReloadKey, setSavedReloadKey] = useState(0);
+  const [savingApplicationId, setSavingApplicationId] = useState<number | null>(null);
   const saveMutation = useCandidateMutation();
 
   const jobOptions = useMemo(() => jobs.slice().sort((left, right) => left.title.localeCompare(right.title)), [jobs]);
@@ -248,9 +259,11 @@ function ApplicationsListPage({
   }), [page, query, statusFilter, jobFilter, sortOrder, reloadKey]);
   const applicationsPage = applicationsQuery.data;
   const applications = useMemo(() => applicationsPage?.items ?? [], [applicationsPage?.items]);
-  const savedCandidatesQuery = useAsyncData(() => getAllSavedCandidates(), [savedReloadKey]);
-  const savedStudentIds = new Set((savedCandidatesQuery.data ?? []).map((candidate) => candidate.studentId));
+  const savedCandidatesQuery = useAsyncData(() => listAllSavedCandidates(), [savedReloadKey]);
+  const savedByStudentId = useMemo(() => indexSavedCandidatesByStudentId(savedCandidatesQuery.data ?? []), [savedCandidatesQuery.data]);
   const filteredApplications = applications;
+
+  useEffect(() => subscribeSavedCandidatesChanged(() => setSavedReloadKey((current) => current + 1)), []);
 
   async function changeStatus(application: ApplicationResponse, status: ApplicationStatus) {
     if (!canChangeApplicationStatus(application.status, status)) {
@@ -272,11 +285,32 @@ function ApplicationsListPage({
   }
 
   async function saveCandidate(application: ApplicationResponse) {
-    if (savedCandidatesQuery.loading || savedCandidatesQuery.error) return;
-    await saveMutation.run(() => saveCandidateByApplication(application.id), () => {
-      setSavedReloadKey((current) => current + 1);
-      showToast({ type: "success", title: "Đã lưu hồ sơ ứng viên", message: application.studentName || application.studentEmail || application.jobTitle });
-    });
+    if (savedCandidatesQuery.loading || savedCandidatesQuery.error || savedByStudentId.has(String(application.studentId))) return;
+    setSavingApplicationId(application.id);
+    try {
+      await saveMutation.run(
+        () => saveCandidateByApplication(application.id),
+        () => {
+          setSavedReloadKey((current) => current + 1);
+          notifySavedCandidatesChanged();
+          showToast({ type: "success", title: "Đã lưu hồ sơ ứng viên", message: application.studentName || application.studentEmail || application.jobTitle });
+        },
+        (failure) => {
+          if (isSavedCandidateAlreadyExistsError(failure)) {
+            saveMutation.clearError();
+            setSavedReloadKey((current) => current + 1);
+            notifySavedCandidatesChanged();
+            showToast({
+              type: "info",
+              title: "Ứng viên đã được lưu trước đó",
+              message: "Hồ sơ của ứng viên này đã có trong danh sách Hồ sơ đã lưu của công ty.",
+            });
+          }
+        },
+      );
+    } finally {
+      setSavingApplicationId((current) => (current === application.id ? null : current));
+    }
   }
 
   const content = (
@@ -314,7 +348,7 @@ function ApplicationsListPage({
                 { key: "job", header: "Tin ứng tuyển", render: (application) => <div><p className="font-medium text-slate-900">{application.jobTitle}</p><p className="text-xs text-slate-500">{formatDateTime(application.appliedAt)}</p></div> },
                 { key: "cv", header: "CV", render: (application) => <span className="block max-w-56 truncate text-sm" title={application.cvFileName ?? undefined}>{application.cvFileName || "Chưa có CV"}</span> },
                 { key: "status", header: "Trạng thái", render: (application) => <StatusBadge label={APPLICATION_STATUS_LABELS[application.status]} tone={applicationStatusTone(application.status)} /> },
-                { key: "actions", header: "Thao tác", render: (application) => <ApplicationActions saving={saveMutation.pending} saveDisabled={savedCandidatesQuery.loading || Boolean(savedCandidatesQuery.error)} application={application} saved={savedStudentIds.has(application.studentId)} onSave={(target) => void saveCandidate(target)} onOpenStatus={(target) => { setSelectedApplication(target); setNextStatus(getDefaultNextStatus(target.status)); }} /> },
+                { key: "actions", header: "Thao tác", render: (application) => <ApplicationActions saving={saveMutation.pending && savingApplicationId === application.id} saveDisabled={savedCandidatesQuery.loading || Boolean(savedCandidatesQuery.error) || saveMutation.pending} application={application} savedRecord={savedByStudentId.get(String(application.studentId)) ?? null} onSave={(target) => void saveCandidate(target)} onOpenStatus={(target) => { setSelectedApplication(target); setNextStatus(getDefaultNextStatus(target.status)); }} /> },
               ]}
             />
             <Pagination page={applicationsPage?.page ?? page} totalPages={applicationsPage?.totalPages ?? 1} onPageChange={setPage} />
@@ -367,8 +401,11 @@ function ApplicationDetailPage({
   const [updating, setUpdating] = useState(false);
   const [savedReloadKey, setSavedReloadKey] = useState(0);
   const saveMutation = useCandidateMutation();
-  const savedCandidatesQuery = useAsyncData(() => getAllSavedCandidates(), [savedReloadKey]);
-  const savedStudentIds = new Set((savedCandidatesQuery.data ?? []).map((candidate) => candidate.studentId));
+  const savedCandidatesQuery = useAsyncData(() => listAllSavedCandidates(), [savedReloadKey]);
+  const savedByStudentId = useMemo(() => indexSavedCandidatesByStudentId(savedCandidatesQuery.data ?? []), [savedCandidatesQuery.data]);
+  const activeSaved = application ? (savedByStudentId.get(String(application.studentId)) ?? null) : null;
+
+  useEffect(() => subscribeSavedCandidatesChanged(() => setSavedReloadKey((current) => current + 1)), []);
 
   useEffect(() => {
     if (application) setNextStatus(getDefaultNextStatus(application.status));
@@ -393,12 +430,28 @@ function ApplicationDetailPage({
     }
   }
 
-  async function saveCandidate(application: ApplicationResponse) {
-    if (savedCandidatesQuery.loading || savedCandidatesQuery.error) return;
-    await saveMutation.run(() => saveCandidateByApplication(application.id), () => {
-      setSavedReloadKey((current) => current + 1);
-      showToast({ type: "success", title: "Đã lưu hồ sơ ứng viên", message: application.studentName || application.studentEmail || application.jobTitle });
-    });
+  async function saveCandidate(targetApplication: ApplicationResponse) {
+    if (savedCandidatesQuery.loading || savedCandidatesQuery.error || savedByStudentId.has(String(targetApplication.studentId))) return;
+    await saveMutation.run(
+      () => saveCandidateByApplication(targetApplication.id),
+      () => {
+        setSavedReloadKey((current) => current + 1);
+        notifySavedCandidatesChanged();
+        showToast({ type: "success", title: "Đã lưu hồ sơ ứng viên", message: targetApplication.studentName || targetApplication.studentEmail || targetApplication.jobTitle });
+      },
+      (failure) => {
+        if (isSavedCandidateAlreadyExistsError(failure)) {
+          saveMutation.clearError();
+          setSavedReloadKey((current) => current + 1);
+          notifySavedCandidatesChanged();
+          showToast({
+            type: "info",
+            title: "Ứng viên đã được lưu trước đó",
+            message: "Hồ sơ của ứng viên này đã có trong danh sách Hồ sơ đã lưu của công ty.",
+          });
+        }
+      },
+    );
   }
 
   if (applicationQuery.loading) {
@@ -430,11 +483,12 @@ function ApplicationDetailPage({
         ) : null}
         <InvitationLauncher applicationId={application.id} />
         <Link to={`/recruiter/candidates/${application.id}/evaluation`}><Button variant="secondary">Đánh giá hồ sơ</Button></Link>
-        <Button variant="secondary" loading={saveMutation.pending} disabled={savedCandidatesQuery.loading || Boolean(savedCandidatesQuery.error) || savedStudentIds.has(application.studentId)} icon={savedStudentIds.has(application.studentId) ? <BookmarkCheck size={16} /> : <BookmarkPlus size={16} />} onClick={() => void saveCandidate(application)}>
-          {savedStudentIds.has(application.studentId) ? "Đã lưu ứng viên" : "Lưu hồ sơ"}
+        <Button variant="secondary" loading={saveMutation.pending} disabled={savedCandidatesQuery.loading || Boolean(savedCandidatesQuery.error) || Boolean(activeSaved)} icon={activeSaved ? <BookmarkCheck size={16} /> : <BookmarkPlus size={16} />} onClick={() => void saveCandidate(application)}>
+          {activeSaved ? "Đã lưu ứng viên" : "Lưu hồ sơ"}
         </Button>
         <MessageLauncher applicationId={application.id} role="recruiter" />
       </div>
+      {activeSaved ? <SavedCandidateContextBanner applicationId={application.id} saved={activeSaved} /> : null}
       {saveMutation.error ? <ErrorState message={saveMutation.error} /> : null}
       {savedCandidatesQuery.error ? <ErrorState message={savedCandidatesQuery.error} /> : null}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
@@ -508,7 +562,7 @@ function CandidateEvaluationPage({
   const saveMutation = useCandidateMutation();
   const noteMutation = useCandidateMutation();
   const savedCandidatesQuery = useAsyncData(
-    () => (validApplicationId ? getAllSavedCandidates() : Promise.resolve([])),
+    () => (validApplicationId ? listAllSavedCandidates() : Promise.resolve([])),
     [savedReloadKey],
   );
   const [savedRecord, setSavedRecord] = useState<SavedCandidateResponse | null>(null);
@@ -537,18 +591,7 @@ function CandidateEvaluationPage({
     setNoteDraft(matched?.note ?? "");
   }, [application, savedCandidatesQuery.data, noteDirty, draftStale, savedRecord]);
 
-  useEffect(() => {
-    const refresh = () => setSavedReloadKey((current) => current + 1);
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === "job-system:saved-candidates-changed") refresh();
-    };
-    window.addEventListener("focus", refresh);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, []);
+  useEffect(() => subscribeSavedCandidatesChanged(() => setSavedReloadKey((current) => current + 1)), []);
 
   async function changeStatus() {
     if (!application) return;
@@ -570,7 +613,7 @@ function CandidateEvaluationPage({
   }
 
   async function saveCandidate(targetApplication: ApplicationResponse) {
-    if (savedCandidatesQuery.loading || savedCandidatesQuery.error) return;
+    if (savedCandidatesQuery.loading || savedCandidatesQuery.error || Boolean(activeSaved)) return;
     await saveMutation.run(
       () => saveCandidateByApplication(targetApplication.id),
       (createdSaved) => {
@@ -580,8 +623,20 @@ function CandidateEvaluationPage({
         setDraftStale(false);
         noteMutation.clearError();
         setSavedReloadKey((current) => current + 1);
-        localStorage.setItem("job-system:saved-candidates-changed", String(Date.now()));
+        notifySavedCandidatesChanged();
         showToast({ type: "success", title: "Đã lưu hồ sơ ứng viên", message: targetApplication.studentName || targetApplication.studentEmail || targetApplication.jobTitle });
+      },
+      (failure) => {
+        if (isSavedCandidateAlreadyExistsError(failure)) {
+          saveMutation.clearError();
+          setSavedReloadKey((current) => current + 1);
+          notifySavedCandidatesChanged();
+          showToast({
+            type: "info",
+            title: "Ứng viên đã được lưu trước đó",
+            message: "Hồ sơ của ứng viên này đã có trong danh sách Hồ sơ đã lưu của công ty.",
+          });
+        }
       },
     );
   }
@@ -596,7 +651,7 @@ function CandidateEvaluationPage({
         setNoteDirty(false);
         setDraftStale(false);
         setSavedReloadKey((current) => current + 1);
-        localStorage.setItem("job-system:saved-candidates-changed", String(Date.now()));
+        notifySavedCandidatesChanged();
         showToast({ type: "success", title: "Đã lưu ghi chú nội bộ" });
       },
       () => setDraftStale(true),
@@ -606,7 +661,7 @@ function CandidateEvaluationPage({
   function readBackSavedNote() {
     if (!application) return;
     void noteMutation.run(
-      () => getAllSavedCandidates(),
+      () => listAllSavedCandidates(),
       (candidates) => {
         const current = candidates.find((row) => row.studentId === application.studentId) ?? null;
         if (!current) {
@@ -741,6 +796,7 @@ function CandidateEvaluationPage({
           {activeSaved ? "Đã lưu ứng viên" : "Lưu hồ sơ"}
         </Button>
       </div>
+      {activeSaved ? <SavedCandidateContextBanner applicationId={application.id} saved={activeSaved} /> : null}
       {saveMutation.error ? <ErrorState message={saveMutation.error} /> : null}
       {savedCandidatesQuery.error ? (
         <div className="mb-5 space-y-2">
@@ -990,35 +1046,94 @@ function CandidateCell({ application }: { application: ApplicationResponse }) {
   );
 }
 
+function SavedCandidateContextBanner({ applicationId, saved }: { applicationId: number; saved: SavedCandidate }) {
+  const savedFromAnotherApplication = saved.applicationId !== applicationId;
+  return (
+    <div
+      className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50/70 px-4 py-3 text-sm text-slate-700"
+      data-testid="saved-candidate-source-banner"
+    >
+      <div className="min-w-0 space-y-0.5">
+        {savedFromAnotherApplication ? (
+          <>
+            <p className="font-medium text-slate-900">
+              Ứng viên này đã được lưu vào danh sách của công ty qua {formatSavedSourceLabel(saved)}.
+            </p>
+            <p className="text-xs text-slate-600">
+              Mỗi ứng viên chỉ có một bản ghi lưu duy nhất theo công ty dù ứng tuyển nhiều vị trí; danh sách Hồ sơ đã lưu hiện hiển thị theo đơn nguồn ban đầu.
+            </p>
+          </>
+        ) : (
+          <p className="font-medium text-slate-900">
+            Ứng viên đã được lưu từ chính đơn ứng tuyển này ({formatSavedSourceLabel(saved)}).
+          </p>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {savedFromAnotherApplication ? (
+          <Link to={`/recruiter/candidates/${saved.applicationId}`}>
+            <Button size="sm" variant="secondary">Mở đơn nguồn #{saved.applicationId}</Button>
+          </Link>
+        ) : null}
+        <Link to="/recruiter/saved-candidates">
+          <Button size="sm" variant="secondary">Xem danh sách hồ sơ đã lưu</Button>
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function ApplicationActions({
   saving,
   saveDisabled,
   application,
-  saved,
+  savedRecord,
   onSave,
   onOpenStatus,
 }: {
   saving: boolean;
   saveDisabled: boolean;
   application: ApplicationResponse;
-  saved: boolean;
+  savedRecord: SavedCandidate | null;
   onSave: (application: ApplicationResponse) => void;
   onOpenStatus: (application: ApplicationResponse) => void;
 }) {
+  const saved = Boolean(savedRecord);
+  const savedFromAnotherApplication = Boolean(savedRecord && savedRecord.applicationId !== application.id);
   return (
-    <div className="flex flex-wrap gap-2">
-      <Link to={`/recruiter/candidates/${application.id}`}><Button variant="secondary" size="sm" icon={<Search size={14} />}>Chi tiết</Button></Link>
-      {canScheduleInterview(application.status) ? (
-        <Link to={`/recruiter/interviews/create?applicationId=${application.id}`}>
-          <Button variant="secondary" size="sm" icon={<CalendarDays size={14} />}>Lên lịch PV</Button>
-        </Link>
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap gap-2">
+        <Link to={`/recruiter/candidates/${application.id}`}><Button variant="secondary" size="sm" icon={<Search size={14} />}>Chi tiết</Button></Link>
+        {canScheduleInterview(application.status) ? (
+          <Link to={`/recruiter/interviews/create?applicationId=${application.id}`}>
+            <Button variant="secondary" size="sm" icon={<CalendarDays size={14} />}>Lên lịch PV</Button>
+          </Link>
+        ) : null}
+        <InvitationLauncher applicationId={application.id} />
+        <Link to={`/recruiter/candidates/${application.id}/evaluation`}><Button variant="secondary" size="sm">Đánh giá</Button></Link>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={saving}
+          disabled={saved || saveDisabled}
+          title={savedFromAnotherApplication && savedRecord ? `Đã lưu qua ${formatSavedSourceLabel(savedRecord)}` : undefined}
+          icon={saved ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />}
+          onClick={() => onSave(application)}
+        >
+          {saved ? "Đã lưu ứng viên" : "Lưu hồ sơ"}
+        </Button>
+        <Button variant="secondary" size="sm" icon={<UserCheck size={14} />} disabled={!hasAllowedStatusTransition(application.status)} onClick={() => onOpenStatus(application)}>Trạng thái</Button>
+      </div>
+      {savedRecord ? (
+        <p className="text-xs text-slate-600" data-testid={`candidate-saved-source-${application.id}`}>
+          {savedFromAnotherApplication
+            ? `Đã lưu ứng viên từ Đơn #${savedRecord.applicationId} (${savedRecord.jobTitle}). `
+            : `Đã lưu từ đơn này (#${savedRecord.applicationId}). `}
+          <Link to="/recruiter/saved-candidates" className="font-medium text-brand-700 underline underline-offset-2">
+            Xem hồ sơ đã lưu
+          </Link>
+        </p>
       ) : null}
-      <InvitationLauncher applicationId={application.id} />
-      <Link to={`/recruiter/candidates/${application.id}/evaluation`}><Button variant="secondary" size="sm">Đánh giá</Button></Link>
-      <Button variant="secondary" size="sm" loading={saving} disabled={saved || saveDisabled} icon={saved ? <BookmarkCheck size={14} /> : <BookmarkPlus size={14} />} onClick={() => onSave(application)}>
-        {saved ? "Đã lưu ứng viên" : "Lưu hồ sơ"}
-      </Button>
-      <Button variant="secondary" size="sm" icon={<UserCheck size={14} />} disabled={!hasAllowedStatusTransition(application.status)} onClick={() => onOpenStatus(application)}>Trạng thái</Button>
     </div>
   );
 }
@@ -1106,24 +1221,6 @@ async function getCompanyApplicationsPage(query: ApplicationListQuery) {
 
 async function getCompanyApplicationDetail(applicationId: number) {
   const response = await httpClient.get<ApiResponse<ApplicationResponse>>(`/companies/me/applications/${applicationId}`);
-  return response.data.data;
-}
-
-async function getAllSavedCandidates(page = 1, items: SavedCandidateResponse[] = []): Promise<SavedCandidateResponse[]> {
-  const response = await httpClient.get<ApiResponse<PageResponse<SavedCandidateResponse>>>("/companies/me/saved-candidates", {
-    params: { page, size: 100, sort: "createdAt,desc" },
-  });
-  const data = response.data.data;
-  const nextItems = [...items, ...data.items];
-  if (data.page < data.totalPages) return getAllSavedCandidates(page + 1, nextItems);
-  return nextItems;
-}
-
-async function saveCandidateByApplication(applicationId: number) {
-  const response = await httpClient.post<ApiResponse<SavedCandidateResponse>>("/companies/me/saved-candidates", {
-    applicationId,
-    note: null,
-  });
   return response.data.data;
 }
 

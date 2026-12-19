@@ -9,7 +9,7 @@ export function useCandidateMutation() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  async function run<T>(action: () => Promise<T>, accept: (result: T) => void, reject?: () => void) {
+  async function run<T>(action: () => Promise<T>, accept: (result: T) => void, reject?: (failure?: unknown) => void) {
     if (busy.current) return;
     const token = sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
     const current = () => mounted.current && token === sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
@@ -18,7 +18,7 @@ export function useCandidateMutation() {
       const result = await action();
       if (current()) accept(result);
     } catch (failure) {
-      if (current()) { setError(getApiErrorMessage(failure, "Chưa xác nhận được kết quả. Hãy tải lại dữ liệu trước khi thử lại.")); reject?.(); }
+      if (current()) { setError(getApiErrorMessage(failure, "Chưa xác nhận được kết quả. Hãy tải lại dữ liệu trước khi thử lại.")); reject?.(failure); }
     } finally {
       busy.current = false;
       if (current()) setPending(false);
