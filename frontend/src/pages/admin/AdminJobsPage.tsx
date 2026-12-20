@@ -292,7 +292,12 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
               {selectedJobDetail?.moderation?.reason && (
                 <div className="mb-3 rounded-xl border border-[#E2E8EE] bg-[#F7F8F6] p-3 text-sm leading-6 text-[#1B2533]">
                   <p className="font-semibold">Xử lý gần nhất</p>
-                  <p>{moderationReason(selectedJobDetail.moderation.reason)}</p>
+                  <p>{selectedJobDetail.moderation.reason === "SKILL_VOCABULARY_PENDING"
+                    ? "Khi gửi duyệt, tin có kỹ năng chưa được hệ thống gợi ý nhận diện."
+                    : moderationReason(selectedJobDetail.moderation.reason)}</p>
+                  {pendingApproval && selectedJobDetail.moderation.reason === "SKILL_VOCABULARY_PENDING" && blockedSkills.length === 0 && (
+                    <p className="mt-1 text-[#134B43]">Các kỹ năng đã được bổ sung. Bạn có thể tiếp tục duyệt tin.</p>
+                  )}
                 </div>
               )}
               {pendingApproval && blockedSkills.length > 0 && (

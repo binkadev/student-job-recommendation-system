@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -61,6 +62,30 @@ class JobSkillSubmissionApiIT extends AbstractPostgresWebIntegrationTest {
         }
         assertThat(jdbcTemplate.queryForList("select normalized_name from skills", String.class)).containsExactly("pilot mesh");
         assertThat(jdbcTemplate.queryForObject("select count(distinct skill_id) from job_skills", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void promotedCustomSkillsKeepExistingIdsAndCanPublish() throws Exception {
+        var company = createCompany("owner@promoted.test", "Company", CompanyStatus.VERIFIED);
+        String token = bearerToken(company.getUser());
+        String admin = bearerToken(createUser("admin@promoted.test", UserRole.ADMIN));
+        long claude = jdbcTemplate.queryForObject("""
+                insert into skills(name, normalized_name) values ('Claude', 'claude') returning id
+                """, Long.class);
+        long gitleaks = jdbcTemplate.queryForObject("""
+                insert into skills(name, normalized_name) values ('Gitleaks', 'gitleaks') returning id
+                """, Long.class);
+        long job = create(token, "PENDING_APPROVAL", """
+                [{"skillName":"  CLAUDE   CODE  "},{"skillName":"Gitleaks"}]
+                """);
+        mockMvc.perform(patch("/api/jobs/{id}/status", job).header("Authorization", admin)
+                        .contentType("application/json").content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("ACTIVE"));
+        mockMvc.perform(get("/api/public/jobs/{id}", job))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(job));
+        assertThat(jdbcTemplate.queryForList("select skill_id from job_skills where job_id = ?", Long.class, job))
+                .containsExactlyInAnyOrder(claude, gitleaks);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from skills", Long.class)).isEqualTo(2);
     }
 
     @Test

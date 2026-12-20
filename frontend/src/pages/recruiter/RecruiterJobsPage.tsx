@@ -868,7 +868,7 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
             <SectionHeader title="3. Kỹ năng yêu cầu" description="Chọn từ danh mục hoặc nhập tên khi chưa có kỹ năng phù hợp." />
             <p className="mb-3 text-sm text-slate-600">
               Có thể lưu nháp khi chưa chọn kỹ năng. Để gửi duyệt, tin cần ít nhất một kỹ năng hợp lệ.
-              Kỹ năng mới chưa được hệ thống gợi ý nhận diện vẫn có thể lưu, nhưng tin phải chờ trước khi đăng.
+              Kỹ năng mới chưa được nhận diện vẫn có thể lưu. Sau khi từ vựng được cập nhật, quản trị viên có thể duyệt tin đã gửi.
             </p>
             <div className="flex flex-wrap items-end gap-2">
               <Input ref={skillInputRef} label="Tìm hoặc nhập tên kỹ năng" value={skillKeyword} maxLength={150}

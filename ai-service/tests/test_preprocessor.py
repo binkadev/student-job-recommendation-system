@@ -71,6 +71,16 @@ def test_preprocess_english_job_rejects_unknown_language(
     assert error.value.confidence == 0.0
 
 
+def test_promoted_tools_use_the_existing_compiled_skill_entities(
+    spacy_pipeline: LoadedSpacyPipeline,
+) -> None:
+    doc = spacy_pipeline.nlp("Claude Shannon used Claude Code and Gitleaks.")
+    assert [(span.text, span.ent_id_) for span in doc.ents if span.label_ == "SKILL"] == [
+        ("Claude Code", "claude"),
+        ("Gitleaks", "gitleaks"),
+    ]
+
+
 def test_preprocessing_result_is_immutable(
     spacy_pipeline: LoadedSpacyPipeline,
 ) -> None:

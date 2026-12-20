@@ -210,3 +210,12 @@ def test_option_3b_catalog_cleanup_removes_noise_and_folds_plural_aliases(
     assert catalog.canonicalize_one("Canvas") == "canvas"
     assert catalog.canonicalize_one("SAS") == "sas"
     assert catalog.canonicalize_one("Sass") == "sass"
+
+
+def test_promoted_tools_require_product_evidence_in_prose(extractor: SkillExtractor) -> None:
+    assert extractor.catalog.canonicalize_one(" Claude ") == "claude"
+    assert extractor.extract("I collaborated with Claude Shannon.") == ()
+    assert extractor.extract("I worked with anthropic claude, Claude Code and gitleaks.") == (
+        "claude",
+        "gitleaks",
+    )

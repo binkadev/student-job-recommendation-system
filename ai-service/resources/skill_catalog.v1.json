@@ -1880,6 +1880,15 @@
       ]
     },
     {
+      "canonical": "claude",
+      "aliases": [
+        "claude",
+        "anthropic claude",
+        "claude ai",
+        "claude code"
+      ]
+    },
+    {
       "canonical": "clean architecture",
       "aliases": [
         "clean architecture"
@@ -3941,6 +3950,12 @@
       "canonical": "gitlab ci/cd",
       "aliases": [
         "gitlab ci/cd"
+      ]
+    },
+    {
+      "canonical": "gitleaks",
+      "aliases": [
+        "gitleaks"
       ]
     },
     {
