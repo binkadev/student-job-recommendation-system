@@ -1,7 +1,20 @@
 services:
+  ai-service:
+    image: "${V28_AI_IMAGE:?Set the digest-pinned promoted vocabulary runtime}"
+    volumes:
+      - skill_gate_models:/app/models/tfidf:ro
+  ai-trainer:
+    image: "${V28_TRAINER_IMAGE:?Set the trainer built with the same vocabulary}"
+    volumes:
+      - skill_gate_models:/app/models/tfidf:rw
   backend:
     image: "${V28_BACKEND_IMAGE:?Set digest-pinned backend image}"
     environment:
       APP_JOB_MODERATION_ENABLED: "false"
   frontend:
     image: "${V28_FRONTEND_IMAGE:?Set revision-verified frontend image}"
+
+volumes:
+  skill_gate_models:
+    external: true
+    name: "${V28_MODEL_VOLUME:?Set the staged bundle volume}"

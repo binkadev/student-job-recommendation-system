@@ -68,19 +68,32 @@ case "$action" in
     : "${RESTORE_EVIDENCE:?Path to signed preflight and restore evidence}"
     : "${V28_IMAGE_OVERRIDE:?Verified Compose image pin override}"
     : "${V28_BACKEND_IMAGE:?Backend image pinned by digest}"
+    : "${V28_AI_IMAGE:?AI runtime image pinned by digest}"
+    : "${V28_MODEL_VOLUME:?New isolated, verified model volume}"
+    : "${V28_INDEX_VERSION:?Expected staged release index version}"
     : "${V28_FRONTEND_IMAGE:?Frontend image pinned by digest or tagged with release SHA}"
     check_sha "$MERGED_SHA"
     [[ "$OPERATOR_APPROVED_RELEASE" = "$MERGED_SHA" && -s "$RESTORE_EVIDENCE" && -s "$V28_IMAGE_OVERRIDE" ]]
     [[ "$V28_BACKEND_IMAGE" =~ @sha256:[a-f0-9]{64}$ ]]
+    [[ "$V28_AI_IMAGE" =~ @sha256:[a-f0-9]{64}$ ]]
+    old_model_volume=$(docker inspect "$(container ai-service)" --format '{{range .Mounts}}{{if eq .Destination "/app/models/tfidf"}}{{.Name}}{{end}}{{end}}')
+    [[ -n "$old_model_volume" && "$old_model_volume" != "$V28_MODEL_VOLUME" ]]
+    docker volume inspect "$V28_MODEL_VOLUME" > /dev/null
+    assert_image_revision "$V28_AI_IMAGE"
     assert_image_revision "$V28_BACKEND_IMAGE"
     assert_image_revision "$V28_FRONTEND_IMAGE"
     candidate=( "${live[@]}" -f "$V28_IMAGE_OVERRIDE" )
     backend_volume=$(docker inspect "$(container backend)" --format '{{range .Mounts}}{{if eq .Destination "/app/data/cvs"}}{{.Name}}{{end}}{{end}}')
     [[ -n "$backend_volume" ]]
     "${candidate[@]}" config --quiet
-    configured=$("${candidate[@]}" config --format json | python3 -c 'import json,sys; services=json.load(sys.stdin)["services"]; print(services["backend"]["image"]); print(services["frontend"]["image"])')
+    configured=$("${candidate[@]}" config --format json | python3 -c 'import json,sys; services=json.load(sys.stdin)["services"]; print(services["backend"]["image"]); print(services["frontend"]["image"]); print(services["ai-service"]["image"])')
     [[ "$configured" = "$V28_BACKEND_IMAGE"$'
-'"$V28_FRONTEND_IMAGE" ]]
+'"$V28_FRONTEND_IMAGE"$'
+'"$V28_AI_IMAGE" ]]
+    "${candidate[@]}" up -d --no-deps --no-build --pull never --wait --wait-timeout 240 ai-service
+    ai_id=$("${candidate[@]}" ps -q ai-service)
+    [[ $(docker inspect "$ai_id" --format '{{range .Mounts}}{{if eq .Destination "/app/models/tfidf"}}{{.Name}}{{end}}{{end}}') = "$V28_MODEL_VOLUME" ]]
+    "${candidate[@]}" exec -T ai-service python -c 'import json,sys,urllib.request; health=json.load(urllib.request.urlopen("http://127.0.0.1:8000/health",timeout=5)); assert health.get("indexVersion")==sys.argv[1], "unexpected staged index"; print(health["indexVersion"])' "$V28_INDEX_VERSION"
     "${candidate[@]}" up -d --no-deps --no-build --pull never --wait --wait-timeout 240 backend
     [[ "$backend_volume" = $(docker inspect "$("${candidate[@]}" ps -q backend)" --format '{{range .Mounts}}{{if eq .Destination "/app/data/cvs"}}{{.Name}}{{end}}{{end}}') ]]
     "${candidate[@]}" up -d --no-deps --no-build --pull never --wait --wait-timeout 120 frontend

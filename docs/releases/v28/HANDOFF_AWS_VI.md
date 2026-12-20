@@ -47,7 +47,7 @@ Script thử restore tạo một container PostgreSQL không có mạng công kh
 
 ## 3. Triển khai V28 sau khi được Bao cho phép
 
-1. Xác minh image backend GHCR theo **digest immutable** và nhãn revision đúng SHA hợp nhất. Build frontend từ cùng SHA trong checkout sạch với `VITE_API_BASE_URL=/api`, đính nhãn `org.opencontainers.image.revision`. Giữ bốn image cũ theo digest. Dùng baseline AI/Global-IDF đang được phép trên AWS nếu kiểm tra parity đạt. Không chạy profile trainer trong cửa sổ chuyển phiên bản.
+1. Xác minh image backend GHCR theo **digest immutable** và nhãn revision đúng SHA hợp nhất. Build frontend từ cùng SHA trong checkout sạch với `VITE_API_BASE_URL=/api`, đính nhãn `org.opencontainers.image.revision`. Giữ bốn image cũ theo digest. **Không tái dùng bundle V27** cho từ vựng Claude/Gitleaks. Build AI và trainer từ đúng release SHA rồi sinh bundle Global-IDF với quy trình hiện hữu trên volume mới, dùng corpus/chính sách bootstrap đã xác nhận. Chạy dry-run trên compose staging riêng, kiểm model hash, catalog hash, trainer và `indexVersion` từ `/health`. Giữ volume cũ cho rollback. Không chạy profile trainer trong cửa sổ chuyển phiên bản.
 2. Trên bản restore staging từ V27, chạy V28, bắt Flyway áp dụng V28 đúng một lần. Đối chiếu checksum V1–V27, số bản ghi và fingerprint trước/sau. Kiểm backend role guards, trạng thái audit, tải CV, gợi ý/xếp hạng và Dashboard. Xác thực cả cấu hình prod và timezone.
 3. Với chứng cứ restore đã ký và giờ bảo trì, nạp image đã xác minh, đặt biến dưới đây, mở script với exact project identity và volume cũ. Reload nginx bằng cách tái tạo container frontend, giữ bind mount chứng chỉ và config phù hợp. Pilot mặc định tắt. Không chạy `down --volumes`, `flyway clean`, sửa Flyway history, tái tạo DB hoặc phục hồi cơ sở dữ liệu demo cục bộ vào AWS.
 
@@ -57,11 +57,15 @@ export OPERATOR_APPROVED_RELEASE="$MERGED_SHA"
 export RESTORE_EVIDENCE=/kho-rieng/bien-ban-restore-da-ky
 export V28_BACKEND_IMAGE=ghcr.io/binkadev/student-job-recommendation-system-backend@sha256:DIGEST_DA_XAC_MINH
 export V28_FRONTEND_IMAGE=student-job-recommendation-frontend:v28-SHA_DA_XAC_MINH
+export V28_AI_IMAGE=ghcr.io/binkadev/student-job-recommendation-system-ai-service@sha256:DIGEST_DA_XAC_MINH
+export V28_TRAINER_IMAGE=student-job-recommendation-ai-trainer:v28-SHA_DA_XAC_MINH
+export V28_MODEL_VOLUME=VOLUME_RIENG_DA_BUILD_DUNG_TU_VUNG
+export V28_INDEX_VERSION=INDEX_VERSION_DA_XAC_NHAN_O_STAGING
 export V28_IMAGE_OVERRIDE=/duong/tuyet/doi/aws-v28-pins.example.yml
 bash aws-ops.sh deploy
 ```
 
-Pin SHA từng container, kiểm digest sau chuyển, thử liên kết đúng volume và truyền journal trước/sau vào biên bản AWS. Bộ lệnh cần Bash, Python 3, curl và Compose v2. Lệnh Compose chọn hai service riêng, `--no-deps --no-build --pull never`. PostgreSQL, AI và volume riêng không bị tạo mới bởi thao tác này. [Docker Compose production](https://docs.docker.com/compose/how-tos/production/) · [Options của docker compose up](https://docs.docker.com/reference/cli/docker/compose/up/)
+Pin SHA từng container, kiểm digest sau chuyển, thử liên kết đúng volume và truyền journal trước/sau vào biên bản AWS. Bộ lệnh cần Bash, Python 3, curl và Compose v2. Script chuyển AI và kiểm index staged trước khi vào Backend/frontend, `--no-deps --no-build --pull never`. PostgreSQL và volume CV không bị tạo mới bởi thao tác này. Model volume mới được chỉ định rõ. [Docker Compose production](https://docs.docker.com/compose/how-tos/production/) · [Options của docker compose up](https://docs.docker.com/reference/cli/docker/compose/up/)
 
 ### Rollback
 
@@ -94,10 +98,12 @@ psql -X -v expected_db="$POSTGRES_DB" -v apply_history=true -f demo-history.sql
 
 ## 5. Nghiệm thu trên AWS và kịch bản 07:00 ngày 23/12/2026
 
-- Qua Chrome tại HTTPS URL thật, dùng Guest kiểm tin công khai và chặn CV riêng. Student tải CV, kiểm READY, PRIMARY 50:50 và FALLBACK kỹ năng/điểm văn bản rỗng, ứng tuyển và xem thông báo. Recruiter thử tìm/nhập kỹ năng, gửi phiên duyệt mới, kiểm xếp hạng theo tier và luồng liên mô-đun. Admin kiểm khoảng ngày Vietnam, drill-down/phân trang, duyệt thường và pilot đúng quyền. Kết quả được ghi với SHA runtime, UTC timestamp, request ID và URL đã xác thực; không ghi token.
+- Qua Chrome tại HTTPS URL thật, dùng Guest kiểm tin công khai và chặn CV riêng. Student tải CV, kiểm READY, PRIMARY 50:50 và FALLBACK kỹ năng/điểm văn bản rỗng, ứng tuyển và xem thông báo. Recruiter tìm Claude và Gitleaks, tạo thủ công nếu chưa có trong PostgreSQL, lưu tin, tìm lại cùng skill ID rồi gửi duyệt. Admin duyệt và Guest đọc tin đã xuất bản. Không xóa danh mục có sẵn để dựng lại tình huống. Nếu đã có kỹ năng, dùng bước tái sử dụng trên AWS và dùng ảnh/nhật ký cô lập để trình bày lần tạo mới. Dùng CV tiếng Anh có cụm Claude Code và Gitleaks để kiểm PRIMARY/FALLBACK và xếp hạng. Admin kiểm khoảng ngày Vietnam, drill-down/phân trang, duyệt thường và pilot đúng quyền. Kết quả được ghi với SHA runtime, UTC timestamp, request ID và URL đã xác thực; không ghi token.
 - Chạy oracle read-only khi không có ghi đồng thời, dùng ngày hệ thống của JVM AWS đúng với public API:
   `psql -X -v from_date=2026-07-01 -v to_date=2026-12-23 -v public_today=2026-12-23 -v page=1 -v size=20 -f aws-dashboard-oracle.sql`.
   So JSON theo metric, ID, thứ tự, số bản ghi, đồ thị và ACTIVE/public. Xác minh trạng thái và bản ghi ít nhất hai trang; dùng 01/07, ngày rỗng, ngày giao tháng và 23/12. Kỳ tới ngày 23/12 chỉ hợp lệ khi đã đến ngày đó ở Việt Nam.
 - Thử tải nhẹ với truy cập đọc public/dashboard, ghi số mẫu, p50/p95, lỗi HTTP, CPU/RAM và free bytes. Chạy gợi ý/xếp hạng riêng để đo model cold/warm, rồi chạy lại health. Không lấy kết quả local làm kết quả AWS hay bắn load trên phiên người dùng ngoài cửa sổ Bao duyệt.
 - 07:00 ICT = 00:00 UTC ngày 23/12. Trước bảo vệ: kiểm health, NTP/timezone, dung lượng và background trainer; chốt tệp bản ghi từ manifest; ưu tiên mở Dashboard, tin pending theo kỹ năng, pilot an toàn và gợi ý/ranking. Không đặt đồng hồ AWS production. Nếu cần diễn tập đồng hồ, chỉ làm trên staging.
 - Bảng bàn giao riêng của Bao cần ghi **URL chính thức**, tên tài khoản Guest/Student/Company/Admin (không ghi mật khẩu trên PR), ID CV, ID hai tin PRIMARY/FALLBACK, ID tin chờ duyệt có skill chưa hỗ trợ, ID tin pilot, ID đơn/candidate run, ID lịch phỏng vấn và URL drill-down. Lấy ID từ manifest/API AWS. Chưa dùng số ID local làm ID AWS.
+
+Xem [quy trình công bố từ vựng trong PR #112](https://github.com/binkadev/student-job-recommendation-system/blob/codex/v27-post-review/docs/datn/v28-skill-vocabulary-release.md) cho ca Claude/Gitleaks và đợt công bố tên tiếp theo.
