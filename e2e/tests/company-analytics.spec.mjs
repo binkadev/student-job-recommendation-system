@@ -29,7 +29,7 @@ test('D02 Student Dashboard main counts match API totals and offline reload show
   // Load the route module online so this case isolates offline API recovery.
   // Offline first-load chunk failure is covered separately by U07.
   await page.getByRole('link', { name: /Đơn ứng tuyển/ }).first().click();
-  await expect(page.getByRole('heading', { name: 'Lịch sử ứng tuyển', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Theo dõi tiến độ đơn ứng tuyển', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('link', { name: new RegExp(`Tổng CV.*${cvs.length}`) })).toBeVisible();
   await context.setOffline(true);

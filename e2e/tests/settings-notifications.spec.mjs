@@ -155,7 +155,10 @@ test('N04 Student real application notifications: pagination, filters, offline, 
   try {
     const captured = await api('GET', prefRoute, student);
     await ok('PUT', prefRoute, student, { ...settingsBefore, applicationStatusEnabled: true }, { 'If-Match': captured.etag });
-    job = await ok('POST', '/jobs', owner, { title: `Notifications secondary [${randomUUID().slice(0, 8)}]`, description: 'Synthetic notification QA only. Java Git SQL internship with mentoring.', requirements: 'Git SQL', location: 'Hà Nội', jobType: 'INTERNSHIP', workingModel: 'HYBRID', deadline: '2099-12-31', status: 'DRAFT', skills: [] });
+    const skills = await ok('GET', '/skills?keyword=Git', owner);
+    const git = skills.items.find(skill => skill.name === 'Git');
+    expect(git).toBeTruthy();
+    job = await ok('POST', '/jobs', owner, { title: `Notifications secondary [${randomUUID().slice(0, 8)}]`, description: 'Synthetic notification QA only. Java Git SQL internship with mentoring.', requirements: 'Git SQL', location: 'Hà Nội', jobType: 'INTERNSHIP', workingModel: 'HYBRID', deadline: '2099-12-31', status: 'DRAFT', skills: [{ skillId: git.id }] });
     await ok('PATCH', `/jobs/${job.id}/status`, owner, { status: 'PENDING_APPROVAL' });
     await ok('PATCH', `/jobs/${job.id}/status`, admin, { status: 'ACTIVE' });
     for (let round = 0; round < 6; round++) {
@@ -254,7 +257,7 @@ test('N07 changed screens at 375/430/768/1024/1440 with labeled inputs, keyboard
       await signIn(page, alias);
       for (const section of ['account', 'security', 'notifications']) {
         await settings(page, alias, section);
-        await expect(page.getByRole('heading', { name: roleFor(alias) === 'candidate' ? 'Cài đặt ứng viên' : 'Cài đặt nhà tuyển dụng', exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: roleFor(alias) === 'candidate' ? 'Cài đặt tài khoản & hệ thống' : 'Cài đặt nhà tuyển dụng', exact: true })).toBeVisible();
         if (section === 'security') await expect(page.getByLabel('Mật khẩu hiện tại', { exact: true })).toBeVisible();
         else if (section === 'account') await expect(page.getByLabel(roleFor(alias) === 'candidate' ? 'Họ tên' : 'Tên công ty', { exact: true })).toBeVisible();
         else await expect(page.getByRole('switch', { name: 'Thông báo hệ thống', exact: true })).toBeVisible();

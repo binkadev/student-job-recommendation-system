@@ -50,14 +50,19 @@ export async function login(alias) {
   return (await ok('POST', '/auth/login', null, { email, password })).token;
 }
 
-export async function devAdmin() {
+export function devAdminCredentials() {
   // Explicit opt-in; existing dev account only. Never register/escalate an ADMIN.
   if (process.env.E2E_USE_DEV_SEED_ADMIN !== '1') return null;
   const seed = fs.readFileSync(path.join(root, '../backend/src/main/java/com/tttn/jobrecommendation/infrastructure/seed/DataSeeder.java'), 'utf8');
   const email = seed.match(/ensureUser\("([^"]+)",\s*"Demo Admin"/)?.[1];
   const password = seed.match(/DEMO_PASSWORD\s*=\s*"([^"]+)"/)?.[1];
-  if (!email || !password) return null;
-  const result = await api('POST', '/auth/login', null, { email, password });
+  return email && password ? { email, password } : null;
+}
+
+export async function devAdmin() {
+  const account = devAdminCredentials();
+  if (!account) return null;
+  const result = await api('POST', '/auth/login', null, account);
   return result.success && result.data.user.role === 'ADMIN' ? result.data.token : null;
 }
 

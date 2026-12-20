@@ -17,7 +17,7 @@ async function application(alias, jobId) {
   return latest;
 }
 
-function validateScores(results, company = false, skillsByJob = new Map()) {
+function validateScores(results, company = false, skillsByJob = new Map(), rankingJobId) {
   const tierRanks = { PRIMARY: 0, FALLBACK: 0 };
   let fallbackSeen = false;
   let previous = {};
@@ -33,7 +33,7 @@ function validateScores(results, company = false, skillsByJob = new Map()) {
       expect(r.scoringStrategy).toBe('SAME_LANGUAGE_HYBRID');
       expect(r.textScore).not.toBeNull();
       expect(r.overallScore).toBe(r.rankingScore);
-      const count = company ? job(2).skillNames.length : skillsByJob.get(r.jobId);
+      const count = skillsByJob.get(company ? rankingJobId : r.jobId);
       expect(count).toBeDefined();
       const expected = count ? 0.50 * r.textScore + 0.50 * r.skillScore : r.textScore;
       expect(Math.abs(r.rankingScore - expected)).toBeLessThan(0.0001);
@@ -87,7 +87,7 @@ test('A02 profile multiline edit, clear and read-back; invalid graduation reject
   evidence.A02 = { preservedProjects: true, clearPersisted: true, restored: true };
 });
 
-test('A03 real bilingual CV parsing, activation, raw download and protected deletion', async () => {
+test('A03 English CV parsing, Vietnamese CV rejection, activation and raw download', async () => {
   const token = await login('student');
   const analyses = [];
   for (const file of m.cvs.student) {
@@ -95,8 +95,8 @@ test('A03 real bilingual CV parsing, activation, raw download and protected dele
     expect(analysis.status).toBe('READY');
     expect(analysis.processedText.length).toBeGreaterThan(30);
     expect(analysis.skills).toContain('java');
-    expect(analysis.languageCode).toBe(file.filename.endsWith('.pdf') ? 'en' : 'vi');
-    expect(analysis.processingVersion).toBe('bilingual-nlp-v2-skills-v1');
+    expect(analysis.languageCode).toBe('en');
+    expect(analysis.processingVersion).toBe('english-spacy-v2-skills-v1');
     await ok('PATCH', `/students/me/cv/${file.id}/active`, token);
     expect((await ok('GET', '/students/me/cv', token)).filter(c => c.isActive)).toHaveLength(1);
     const response = await fetch(`${apiBase}/api/students/me/cv/${file.id}/file`, { headers: { Authorization: `Bearer ${token}` } });
@@ -109,25 +109,37 @@ test('A03 real bilingual CV parsing, activation, raw download and protected dele
   const form = new FormData();
   form.append('file', new Blob(['invalid'], { type: 'text/plain' }), 'invalid.txt');
   expect((await api('POST', '/students/me/cv', token, form)).status).toBe(400);
-  evidence.A03 = analyses;
+  const vietnamese = await upload(token, 'datn-e2e-v1-khoa-vi.docx');
+  try {
+    const rejected = await api('POST', `/students/me/cv/${vietnamese.id}/reanalyze`, token);
+    expect(rejected.status).toBe(422);
+    expect(rejected.errorCode).toBe('CV_UNSUPPORTED_LANGUAGE');
+    expect((await ok('GET', `/students/me/cv/${vietnamese.id}/analysis`, token)).status).toBe('FAILED');
+    const generation = await api('POST', '/students/me/recommendations/generate', token, { cvId: vietnamese.id, threshold: 0, limit: 10 });
+    expect(generation.errorCode).toBe('CV_ANALYSIS_NOT_READY');
+    expect((await ok('GET', '/students/me/cv/active', token)).id).toBe(cv('student'));
+  } finally {
+    await ok('DELETE', `/students/me/cv/${vietnamese.id}`, token);
+  }
+  evidence.A03 = { analyses, vietnamese: 'CV_UNSUPPORTED_LANGUAGE' };
 });
 
-test('A04 Student V3 two languages, official global/tier ranks and persisted snapshot', async () => {
+test('A04 English CV with English and Vietnamese jobs, official global/tier ranks and persisted snapshot', async () => {
   const token = await login('student');
   const runs = [];
   for (const file of m.cvs.student) {
     const snapshot = await ok('GET', `/students/me/cv/${file.id}/analysis`, token);
     const run = await ok('POST', '/students/me/recommendations/generate', token, { cvId: file.id, threshold: 0, limit: 100 });
     expect(run.status).toBe('SUCCESS');
-    expect(run.algorithmVersion).toBe('bilingual-recommendation-v3');
+    expect(run.algorithmVersion).toBe('english-global-idf-recommendation-v2');
     const detail = await ok('GET', `/students/me/recommendation-runs/${run.id}`, token);
     expect(detail.results.length).toBeGreaterThan(0);
-    expect(detail.results.some(r => r.rankingTier === 'PRIMARY')).toBe(true);
-    expect(detail.results.some(r => r.rankingTier === 'FALLBACK')).toBe(true);
+    expect(detail.results.find(r => r.jobId === job(10).id)).toMatchObject({ rankingTier: 'PRIMARY' });
+    expect(detail.results.find(r => r.jobId === job(2).id)).toMatchObject({ rankingTier: 'FALLBACK' });
     const jobsWithSkills = await Promise.all(detail.results.map(r => ok('GET', `/jobs/${r.jobId}`, token)));
     validateScores(detail.results, false, new Map(jobsWithSkills.map(j => [j.id, j.skills.length])));
     const after = await ok('GET', `/students/me/cv/${file.id}/analysis`, token);
-    expect(after.processedText === snapshot.processedText && after.analyzedAt === snapshot.analyzedAt).toBe(true);
+    expect(after).toMatchObject({ processedText: snapshot.processedText, analyzedAt: snapshot.analyzedAt, skills: snapshot.skills, languageCode: snapshot.languageCode, processingVersion: snapshot.processingVersion });
     expect((await ok('GET', '/students/me/recommendation-runs', token)).some(r => r.id === run.id)).toBe(true);
     runs.push({ id: run.id, cvId: file.id, results: detail.results.map(({ jobId, rankingTier, rankingScore, textScore, overallScore, skillScore, rankPosition, tierRankPosition }) => ({ jobId, rankingTier, rankingScore, textScore, overallScore, skillScore, rankPosition, tierRankPosition })) });
   }
@@ -226,26 +238,32 @@ test('A09 three concurrent apply rounds, reapply after REJECTED; WITHDRAWN block
   evidence.A09 = { rounds, withdrawnId: withdrawn.id, withdrawnReapplyBlocked: true };
 });
 
-test('A10 Company V3 mixed corpus, independent limits/ranks, saved candidate uniqueness', async () => {
-  for (const alias of ['student', 'frontend', 'data']) await application(alias, job(2).id);
+test('A10 Company English and Vietnamese jobs, tier limits/ranks and saved candidate uniqueness', async () => {
   const company = await login('company');
-  const route = `/companies/me/jobs/${job(2).id}/candidate-ranking-runs`;
-  const run = await ok('POST', route, company, { threshold: 0, primaryLimit: 1, fallbackLimit: 2 });
-  expect(run.status).toBe('SUCCESS');
-  expect(run.algorithmVersion).toBe('bilingual-candidate-ranking-v3');
-  const detail = await ok('GET', `${route}/${run.id}`, company);
-  expect(detail.results.filter(r => r.rankingTier === 'PRIMARY')).toHaveLength(1);
-  expect(detail.results.filter(r => r.rankingTier === 'FALLBACK')).toHaveLength(2);
-  validateScores(detail.results, true);
-  expect(detail.eligibleCandidates).toBe(3);
+  const rank = async (jobNumber, primaryCount, fallbackCount) => {
+    for (const alias of ['student', 'frontend', 'data']) await application(alias, job(jobNumber).id);
+    const route = `/companies/me/jobs/${job(jobNumber).id}/candidate-ranking-runs`;
+    const run = await ok('POST', route, company, { threshold: 0, primaryLimit: 1, fallbackLimit: 2 });
+    expect(run.status).toBe('SUCCESS');
+    expect(run.algorithmVersion).toBe('english-global-idf-candidate-ranking-v2');
+    const detail = await ok('GET', `${route}/${run.id}`, company);
+    expect(detail.results.filter(r => r.rankingTier === 'PRIMARY')).toHaveLength(primaryCount);
+    expect(detail.results.filter(r => r.rankingTier === 'FALLBACK')).toHaveLength(fallbackCount);
+    const jobId = job(jobNumber).id;
+    validateScores(detail.results, true, new Map([[jobId, job(jobNumber).skillNames.length]]), jobId);
+    expect(detail.eligibleCandidates).toBe(3);
+    expect((await api('GET', `${route}/${run.id}`, await login('companyB'))).status).toBe(404);
+    return { runId: run.id, eligible: detail.eligibleCandidates, results: detail.results };
+  };
+  const english = await rank(10, 1, 0);
+  const vietnamese = await rank(2, 0, 2);
   const app = (await ok('GET', '/companies/me/applications?size=100', company)).items.find(a => a.studentId === m.accounts.student.studentId && a.jobId === job(2).id);
   const existing = (await ok('GET', '/companies/me/saved-candidates?size=100', company)).items.find(a => a.studentId === app.studentId);
   if (!existing) await ok('POST', '/companies/me/saved-candidates', company, { applicationId: app.id, note: 'Hồ sơ E2E phù hợp vị trí Java, cần trao đổi về dự án học tập.' });
   const duplicate = await api('POST', '/companies/me/saved-candidates', company, { applicationId: app.id });
   expect([200, 400, 409]).toContain(duplicate.status);
   expect((await ok('GET', '/companies/me/saved-candidates?size=100', company)).items.filter(a => a.studentId === app.studentId)).toHaveLength(1);
-  expect((await api('GET', `${route}/${run.id}`, await login('companyB'))).status).toBe(404);
-  evidence.A10 = { runId: run.id, eligible: detail.eligibleCandidates, results: detail.results.map(({ applicationId, rankingTier, rankingScore, tierRankPosition, textScore, overallScore }) => ({ applicationId, rankingTier, rankingScore, tierRankPosition, textScore, overallScore })) };
+  evidence.A10 = { english, vietnamese };
 });
 
 test('A11 secondary CV deletion, insufficient profile and notification settings persistence', async () => {

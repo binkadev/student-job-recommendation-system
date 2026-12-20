@@ -730,6 +730,7 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
   useEffect(() => {
     if (Object.keys(errors).length) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [errors]);
+  const skillInputRef = useRef<HTMLInputElement>(null);
   const [skillKeyword, setSkillKeyword] = useState("");
   const [skillSearch, setSkillSearch] = useState("");
   const [skillPage, setSkillPage] = useState(1);
@@ -864,9 +865,13 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
           </Card>
 
           <Card>
-            <SectionHeader title="3. Kỹ năng yêu cầu" description={"Đã chọn " + form.skillIds.length + " kỹ năng."} />
+            <SectionHeader title="3. Kỹ năng yêu cầu" description="Chọn từ danh mục hoặc nhập tên khi chưa có kỹ năng phù hợp." />
+            <p className="mb-3 text-sm text-slate-600">
+              Có thể lưu nháp khi chưa chọn kỹ năng. Để gửi duyệt, tin cần ít nhất một kỹ năng hợp lệ.
+              Kỹ năng mới chưa được hệ thống gợi ý nhận diện vẫn có thể lưu, nhưng tin phải chờ trước khi đăng.
+            </p>
             <div className="flex flex-wrap items-end gap-2">
-              <Input label="Tìm hoặc nhập tên kỹ năng" value={skillKeyword} maxLength={150}
+              <Input ref={skillInputRef} label="Tìm hoặc nhập tên kỹ năng" value={skillKeyword} maxLength={150}
                 error={errors.skills} onChange={(event) => setSkillKeyword(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
@@ -886,8 +891,10 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
                   const name = skillKeyword.trim();
                   toggleSkill("name:" + comparableSkillName(name), name, true);
                   setSkillKeyword("");
+                  skillInputRef.current?.focus();
                 }}>Thêm tên nhập tay</Button>
             </div>
+            <p role="status" className="my-3 text-sm font-semibold text-[#134B43]">Đã chọn {form.skillIds.length} kỹ năng</p>
             {skillsQuery.loading && <LoadingState />}
             {!skillsQuery.loading && skillsQuery.error && <ErrorState message={skillsQuery.error} />}
             {!skillsQuery.loading && !skillsQuery.error && skillsQuery.data && (

@@ -1,18 +1,18 @@
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { api, apiBase, credentials, devAdmin, ok } from '../helpers.mjs';
+import { api, apiBase, credentials, devAdmin, devAdminCredentials, ok } from '../helpers.mjs';
 
 const isolated = process.env.E2E_POST_REVIEW_ISOLATED === '1'
-  && new URL(apiBase).port === '29080'
-  && new URL(process.env.E2E_FRONTEND_URL || 'http://localhost').port === '29000';
+  && new URL(apiBase).port === (process.env.E2E_POST_REVIEW_API_PORT || '29080')
+  && new URL(process.env.E2E_FRONTEND_URL || 'http://localhost').port === (process.env.E2E_POST_REVIEW_WEB_PORT || '29000');
 const evidenceDir = process.env.E2E_POST_REVIEW_EVIDENCE_DIR;
-const account = (role) => credentials()[role];
+const account = (role) => role === 'admin' ? devAdminCredentials() : credentials()[role];
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
 const deadline = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
   .format(new Date(Date.now() + 21 * 86400000));
 
 test.skip(!isolated, 'Requires the isolated post-review demo ports and explicit opt-in.');
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'default' });
 
 async function signIn(page, role, route) {
   const { email, password } = account(role);
@@ -64,7 +64,7 @@ test('Student and recruiter use the migrated CV, recommendation and ranking path
   await expect(page.getByRole('main')).toBeVisible();
 });
 
-test('Recruiter searches and saves a manual skill; Admin cannot publish an unsupported job', async ({ page }) => {
+test('Recruiter searches and saves a manual skill; Admin blocks publication, rejects, and approves after correction', async ({ page, browser }) => {
   await signIn(page, 'company', '/recruiter/dashboard');
   await page.goto('/recruiter/jobs/create');
   const title = 'Giao diện kỹ năng V28 ' + Date.now();
@@ -94,6 +94,66 @@ test('Recruiter searches and saves a manual skill; Admin cannot publish an unsup
   expect(approve.status).toBe(409);
   expect(approve.errorCode).toBe('JOB_SKILL_VOCABULARY_PENDING');
   expect((await api('GET', '/public/jobs/' + job.id)).status).toBe(404);
+  const reviewPage = await browser.newPage({ baseURL: process.env.E2E_FRONTEND_URL });
+  await signIn(reviewPage, 'admin', '/admin/dashboard');
+  await reviewPage.goto('/admin/jobs/pending');
+  await reviewPage.getByLabel('Từ khóa', { exact: true }).fill(title);
+  const row = reviewPage.getByRole('row').filter({ hasText: title });
+  await expect(row.getByRole('button', { name: 'Duyệt', exact: true })).toBeDisabled();
+  await row.getByRole('checkbox').check();
+  await expect(reviewPage.getByRole('button', { name: 'Duyệt nhiều tin' })).toBeDisabled();
+  await row.getByRole('link', { name: 'Xem' }).click();
+  const approval = reviewPage.getByRole('button', { name: 'Duyệt tin', exact: true });
+  await expect(approval).toBeDisabled();
+  await expect(approval).toHaveAccessibleDescription(/Invented V28 Pipeline Protocol/);
+  await expect(reviewPage.getByRole('button', { name: 'Từ chối', exact: true })).toBeEnabled();
+
+  const statusRoute = '/jobs/' + job.id + '/status';
+  const statusChange = (currentPage) => currentPage.waitForResponse((response) => response.url().endsWith(statusRoute));
+  let changed = statusChange(reviewPage);
+  await reviewPage.getByRole('button', { name: 'Từ chối', exact: true }).click();
+  await reviewPage.getByRole('button', { name: 'Xác nhận' }).click();
+  const rejectedResponse = await changed;
+  expect(rejectedResponse.status()).toBe(200);
+  const { data: rejected } = await rejectedResponse.json();
+  expect(rejected.status).toBe('REJECTED');
+  expect((await api('GET', '/public/jobs/' + job.id)).status).toBe(404);
+
+  await page.goto('/recruiter/jobs/' + job.id + '/edit');
+  changed = statusChange(page);
+  await page.getByRole('button', { name: 'Đưa về nháp', exact: true }).click();
+  const draftResponse = await changed;
+  expect(draftResponse.status()).toBe(200);
+  expect((await draftResponse.json()).data.status).toBe('DRAFT');
+
+  await page.getByRole('button', { name: 'Bỏ Invented V28 Pipeline Protocol', exact: true }).click();
+  const skillInput = page.getByLabel('Tìm hoặc nhập tên kỹ năng');
+  await skillInput.fill('java');
+  await page.getByRole('button', { name: 'Tìm kỹ năng' }).click();
+  await page.getByRole('checkbox', { name: 'Java', exact: true }).check();
+  const updated = page.waitForResponse((response) =>
+    response.url().endsWith('/api/jobs/' + job.id) && response.request().method() === 'PUT');
+  changed = statusChange(page);
+  await page.getByRole('button', { name: 'Gửi duyệt', exact: true }).click();
+  const updateResponse = await updated;
+  expect(updateResponse.status()).toBe(200);
+  expect((await updateResponse.json()).data.skills).toEqual([expect.objectContaining({ aiSupported: true })]);
+  const resubmittedResponse = await changed;
+  expect(resubmittedResponse.status()).toBe(200);
+  const { data: resubmitted } = await resubmittedResponse.json();
+  expect(resubmitted.status).toBe('PENDING_APPROVAL');
+  expect(resubmitted.moderation.eventId).not.toBe(job.moderation.eventId);
+  expect((await api('PATCH', statusRoute, admin, { status: 'ACTIVE', expectedModerationEventId: job.moderation.eventId })).status).toBe(409);
+
+  await reviewPage.goto('/admin/jobs/' + job.id + '/review');
+  await expect(approval).toBeEnabled();
+  changed = statusChange(reviewPage);
+  await approval.click();
+  await reviewPage.getByRole('button', { name: 'Xác nhận' }).click();
+  expect((await changed).status()).toBe(200);
+  expect((await api('GET', '/public/jobs/' + job.id)).status).toBe(200);
+  await reviewPage.close();
+
 });
 
 test('Pilot auto-approves a tracked first draft and Admin sees the recorded decision', async ({ page, browser }) => {

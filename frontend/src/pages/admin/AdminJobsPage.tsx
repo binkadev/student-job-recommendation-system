@@ -1,15 +1,14 @@
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { PageContainer } from "../../components/common/PageContainer";
 import { PageHeader } from "../../components/common/PageHeader";
-import { AuroraHero } from "../../components/common/AuroraHero";
 import { Pagination } from "../../components/common/Pagination";
 import { SectionHeader } from "../../components/common/SectionHeader";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { ErrorState } from "../../components/feedback/ErrorState";
 import { LoadingState } from "../../components/feedback/LoadingState";
 import { StatusBadge } from "../../components/feedback/StatusBadge";
-import { Button } from "../../components/ui/Button";
+import { Button, ButtonLink } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Checkbox } from "../../components/ui/Checkbox";
 import { Input } from "../../components/ui/Input";
@@ -45,6 +44,7 @@ interface JobSkillResponse {
   id: number;
   skillId: number;
   skillName: string;
+  aiSupported?: boolean;
   normalizedName: string;
   category: string | null;
 }
@@ -146,6 +146,7 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
   const selectedJob = detailQuery.data ?? jobs.find((job) => String(job.id) === jobId) ?? null;
   const allPageSelected = jobs.length > 0 && jobs.every((job) => selectedIds.includes(job.id));
   const selectedPending = jobs.filter((job) => selectedIds.includes(job.id) && job.status === "PENDING_APPROVAL");
+  const selectedHasPublicationBlock = selectedPending.some((job) => unsupportedSkillNames(job).length > 0);
   const selectedActiveIds = jobs.filter((job) => selectedIds.includes(job.id) && getEffectiveJobStatus(job) === "ACTIVE").map((job) => job.id);
   const filterOptions = useMemo(() => ({
     jobTypes: Object.entries(JOB_TYPE_LABELS).map(([value, label]) => ({ value, label })),
@@ -167,12 +168,14 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
   }
 
   function openAction(action: JobAction, job: JobResponse | JobDetailResponse | null = null) {
+    if ((action === "approve" && job && unsupportedSkillNames(job).length > 0)
+      || (action === "bulkApprove" && selectedHasPublicationBlock)) return;
     setActionType(action);
     setActionTarget(job);
   }
 
   async function confirmAction() {
-    if (actionPending) return;
+    if (actionPending || (actionType === "bulkApprove" && selectedHasPublicationBlock)) return;
     setActionPending(true);
     const eventId = actionTarget && isJobDetail(actionTarget) ? actionTarget.moderation?.eventId : actionTarget?.moderationEventId;
     try {
@@ -223,6 +226,8 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
   }
 
   if ((mode === "detail" || mode === "review") && selectedJob) {
+    const blockedSkills = unsupportedSkillNames(selectedJob);
+    const pendingApproval = getEffectiveJobStatus(selectedJob) === "PENDING_APPROVAL";
     const selectedJobDetail = isJobDetail(selectedJob) ? selectedJob : null;
 
     return (
@@ -283,13 +288,22 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
 
           <aside className="space-y-4">
             <Card>
-              <SectionHeader title="Thao tác trạng thái" />
+              <SectionHeader title={mode === "review" ? "Quyết định kiểm duyệt" : "Thao tác trạng thái"} />
               {selectedJobDetail?.moderation?.reason && (
-                <p className="mb-3 text-sm text-slate-600">Xử lý gần nhất: {moderationReason(selectedJobDetail.moderation.reason)}</p>
+                <div className="mb-3 rounded-xl border border-[#E2E8EE] bg-[#F7F8F6] p-3 text-sm leading-6 text-[#1B2533]">
+                  <p className="font-semibold">Xử lý gần nhất</p>
+                  <p>{moderationReason(selectedJobDetail.moderation.reason)}</p>
+                </div>
+              )}
+              {pendingApproval && blockedSkills.length > 0 && (
+                <p id="admin-approval-block" className="mb-3 break-words rounded-lg bg-[#fbefdb] p-3 text-sm text-[#78450d]">
+                  Chưa thể duyệt vì hệ thống gợi ý chưa nhận diện các kỹ năng: <strong>{blockedSkills.join(", ")}</strong>.
+                  Có thể từ chối để nhà tuyển dụng sửa tin và gửi duyệt lại.
+                </p>
               )}
               <div className="grid gap-2">
-                {getEffectiveJobStatus(selectedJob) === "PENDING_APPROVAL" ? <Button onClick={() => openAction("approve", selectedJob)}>Duyệt tin</Button> : null}
-                {getEffectiveJobStatus(selectedJob) === "PENDING_APPROVAL" ? <Button variant="danger" onClick={() => openAction("reject", selectedJob)}>Từ chối</Button> : null}
+                {pendingApproval && <Button disabled={blockedSkills.length > 0} aria-describedby={blockedSkills.length ? "admin-approval-block" : undefined} onClick={() => openAction("approve", selectedJob)}>Duyệt tin</Button>}
+                {pendingApproval && <Button variant="danger" onClick={() => openAction("reject", selectedJob)}>Từ chối</Button>}
                 {selectedJob.status === "DRAFT" ? <Button variant="secondary" onClick={() => openAction("pending", selectedJob)}>Gửi duyệt</Button> : null}
                 {getEffectiveJobStatus(selectedJob) === "ACTIVE" ? <Button variant="secondary" onClick={() => openAction("close", selectedJob)}>Đóng tin</Button> : null}
                 {getEffectiveJobStatus(selectedJob) === "CLOSED" ? <Button variant="secondary" onClick={() => openAction("reopen", selectedJob)}>Mở lại</Button> : null}
@@ -306,11 +320,6 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
   return (
     <PageContainer>
       <PageHeader title={mode === "pending" ? "Tin chờ duyệt" : "Quản lý tin tuyển dụng"} description="Danh sách tin tuyển dụng theo bộ lọc hiện tại." />
-      <AuroraHero
-        eyebrow="KIỂM DUYỆT TIN TUYỂN DỤNG"
-        title="Phê duyệt & Giám sát chất lượng việc làm"
-        description="Rà soát nội dung tin đăng từ doanh nghiệp đã xác thực và quản lý vòng đời hiển thị công khai."
-      />
       {jobsQuery.error ? <div className="mb-5"><ErrorState message={jobsQuery.error} /></div> : null}
 
       <Card className="mb-5">
@@ -329,10 +338,12 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
           <span className="text-sm text-slate-500">Đã chọn {selectedIds.length} tin</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={selectedPending.length === 0} onClick={() => openAction("bulkApprove")}>Duyệt nhiều tin</Button>
+          <Button size="sm" disabled={!selectedPending.length || selectedHasPublicationBlock} aria-describedby={selectedHasPublicationBlock ? "admin-bulk-approval-block" : undefined} onClick={() => openAction("bulkApprove")}>Duyệt nhiều tin</Button>
           <Button size="sm" variant="secondary" disabled={selectedActiveIds.length === 0} onClick={() => openAction("bulkClose")}>Đóng nhiều tin</Button>
         </div>
       </div>
+
+      {selectedHasPublicationBlock && <p id="admin-bulk-approval-block" className="mb-3 text-sm text-[#78450d]">Bỏ chọn các tin có kỹ năng chưa được hệ thống gợi ý nhận diện để duyệt nhóm còn lại.</p>}
 
       {jobs.length ? (
         <Table
@@ -392,13 +403,20 @@ function SalarySummary({ job }: { job: JobResponse }) {
   );
 }
 
+function unsupportedSkillNames(job: JobResponse): string[] {
+  return (job.skills ?? []).filter((skill) => skill.aiSupported === false).map((skill) => skill.skillName);
+}
+
 function JobActions({ job, onOpen }: { job: JobResponse; onOpen: (action: JobAction, job: JobResponse) => void }) {
   const status = getEffectiveJobStatus(job);
 
   return (
     <div className="grid w-[108px] gap-2">
-      <Link to={`/admin/jobs/${job.id}${status === "PENDING_APPROVAL" ? "/review" : ""}`}><Button className="w-full" size="sm" variant="secondary">Xem</Button></Link>
-      {status === "PENDING_APPROVAL" ? <Button className="w-full" size="sm" onClick={() => onOpen("approve", job)}>Duyệt</Button> : null}
+      <ButtonLink to={`/admin/jobs/${job.id}${status === "PENDING_APPROVAL" ? "/review" : ""}`} className="w-full" size="sm" variant="secondary">Xem</ButtonLink>
+      {status === "PENDING_APPROVAL" && <>
+        <Button className="w-full" size="sm" disabled={unsupportedSkillNames(job).length > 0} onClick={() => onOpen("approve", job)}>Duyệt</Button>
+        {unsupportedSkillNames(job).length > 0 && <span className="text-xs text-[#78450d]">Có kỹ năng chưa được nhận diện</span>}
+      </>}
       {status === "PENDING_APPROVAL" ? <Button className="w-full" size="sm" variant="danger" onClick={() => onOpen("reject", job)}>Từ chối</Button> : null}
       {status === "ACTIVE" ? <Button className="w-full" size="sm" variant="secondary" onClick={() => onOpen("close", job)}>Đóng</Button> : null}
       {status === "CLOSED" ? <Button className="w-full" size="sm" variant="secondary" onClick={() => onOpen("reopen", job)}>Mở lại</Button> : null}
@@ -602,7 +620,7 @@ function formatMoney(value: number | string) {
 
 function formatDate(value?: string | null) {
   if (!value) return "Chưa cập nhật";
-  return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(value));
+  return new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(value));
 }
 
 function formatDateTime(value?: string | null) {

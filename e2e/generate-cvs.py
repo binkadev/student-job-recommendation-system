@@ -1,9 +1,10 @@
 """Generate extractable synthetic PDF/DOCX fixtures using only Python stdlib."""
+import os
 from pathlib import Path
 from xml.sax.saxutils import escape
 from zipfile import ZipFile, ZIP_DEFLATED
 
-folder = Path(__file__).parent / '.local'
+folder = Path(os.environ.get('E2E_LOCAL_DIR', Path(__file__).parent / '.local'))
 folder.mkdir(exist_ok=True)
 vi = [
     'NGUYỄN MINH KHOA — NHÂN VẬT TỔNG HỢP E2E',

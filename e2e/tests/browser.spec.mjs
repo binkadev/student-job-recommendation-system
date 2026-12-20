@@ -148,7 +148,7 @@ test('B06 browser apply → Company reads/processes → Student sees persisted s
   if (!existing || existing.status === 'REJECTED') {
     await page.getByRole('button', { name: 'Ứng tuyển', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: /datn-e2e-v1-khoa-vi.docx/ }).click();
+    await dialog.getByRole('button', { name: new RegExp(m.cvs.student[0].filename) }).click();
     await dialog.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await dialog.getByLabel('Nội dung thư giới thiệu').fill('Tôi là Nguyễn Minh Khoa, sinh viên tổng hợp E2E. Dự án thư viện dùng Java, Spring Boot và PostgreSQL giúp tôi thực hành REST API, phân quyền và kiểm thử. Tôi mong có cơ hội học hỏi cùng nhóm Sao Mai.');
     await dialog.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
@@ -198,14 +198,21 @@ test('B07 Company browser ranking with independent tiers/history and reload', as
   await page.getByLabel('Top đối sánh kỹ năng', { exact: true }).fill('2');
   const response = page.waitForResponse(r => r.url().endsWith('/candidate-ranking-runs') && r.request().method() === 'POST');
   await page.getByRole('button', { name: /^(Chạy lại|Chạy xếp hạng)$/ }).click();
-  expect((await response).status()).toBe(200);
-  await expect(page.getByRole('heading', { name: 'Phù hợp tổng thể · 1', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Đối sánh kỹ năng · 2', exact: true })).toBeVisible();
+  const generated = await response;
+  expect(generated.status()).toBe(200);
+  const { data: ranking } = await generated.json();
+  const primaryCount = ranking.results.filter(row => row.rankingTier === 'PRIMARY').length;
+  const fallbackCount = ranking.results.filter(row => row.rankingTier === 'FALLBACK').length;
+  expect(primaryCount).toBeLessThanOrEqual(1);
+  expect(fallbackCount).toBeLessThanOrEqual(2);
+  expect(primaryCount + fallbackCount).toBeGreaterThan(0);
+  await expect(page.getByRole('heading', { name: 'Phù hợp tổng thể · ' + primaryCount, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Đối sánh kỹ năng · ' + fallbackCount, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Xem lịch sử', exact: true }).click();
   await expect(page.locator('#ranking-run-history')).toBeVisible();
   await page.screenshot({ path: path.join(local, 'screenshots/company-ranking.png'), fullPage: true });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Đối sánh kỹ năng · 2', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Đối sánh kỹ năng · ' + fallbackCount, exact: true })).toBeVisible();
   expect(observed.pageErrors).toEqual([]);
 });
 

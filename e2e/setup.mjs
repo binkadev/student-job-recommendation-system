@@ -96,7 +96,8 @@ for (const fixture of jobs) {
   }
   manifest.jobs.push({ key: fixture.key, id: job.id, title: job.title, companyId: job.companyId, status: job.status, targetStatus: fixture.targetStatus, language: fixture.language, skillNames: fixture.skillNames.filter(findSkill) });
 }
-const cvFixtures = { student: ['datn-e2e-v1-khoa-vi.docx', 'datn-e2e-v1-khoa-en.pdf'], frontend: ['datn-e2e-v1-frontend-en.docx'], data: ['datn-e2e-v1-data-en.docx'] };
+const studentCvFixtures = ['datn-e2e-v1-khoa-en.pdf'];
+const cvFixtures = { student: studentCvFixtures, frontend: ['datn-e2e-v1-frontend-en.docx'], data: ['datn-e2e-v1-data-en.docx'] };
 for (const [alias, files] of Object.entries(cvFixtures)) {
   const existing = await ok('GET', '/students/me/cv', tokens[alias]);
   manifest.cvs[alias] = [];
@@ -105,6 +106,9 @@ for (const [alias, files] of Object.entries(cvFixtures)) {
     if (!cv) cv = await upload(tokens[alias], filename, !existing.length && manifest.cvs[alias].length === 0);
     let analysis = await ok('GET', `/students/me/cv/${cv.id}/analysis`, tokens[alias]);
     if (analysis.status !== 'READY') analysis = await ok('POST', `/students/me/cv/${cv.id}/reanalyze`, tokens[alias]);
+    if (manifest.cvs[alias].length === 0 && !cv.isActive) {
+      await ok('PATCH', '/students/me/cv/' + cv.id + '/active', tokens[alias]);
+    }
     manifest.cvs[alias].push({ id: cv.id, filename, status: analysis.status, languageCode: analysis.languageCode, languageConfidence: analysis.languageConfidence, processingVersion: analysis.processingVersion, skills: analysis.skills });
   }
 }
