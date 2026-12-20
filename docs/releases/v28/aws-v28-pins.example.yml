@@ -1,0 +1,7 @@
+services:
+  backend:
+    image: "${V28_BACKEND_IMAGE:?Set digest-pinned backend image}"
+    environment:
+      APP_JOB_MODERATION_ENABLED: "false"
+  frontend:
+    image: "${V28_FRONTEND_IMAGE:?Set revision-verified frontend image}"
