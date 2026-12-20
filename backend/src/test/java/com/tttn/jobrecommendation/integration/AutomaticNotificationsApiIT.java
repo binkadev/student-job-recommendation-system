@@ -182,6 +182,8 @@ class AutomaticNotificationsApiIT extends AbstractPostgresWebIntegrationTest {
     @Test
     void nonModerationJobTransitionsAndInvalidAdminEdgesDoNotNotify() throws Exception {
         Job draft = createJob(company, "Draft", JobStatus.DRAFT);
+        jdbcTemplate.update("insert into skills(name,normalized_name) values ('java','java') on conflict do nothing");
+        jdbcTemplate.update("insert into job_skills(job_id,skill_id,importance) select ?, id, 'REQUIRED' from skills where normalized_name='java'", draft.getId());
         assertThat(jobStatus(draft, company.getUser(), "PENDING_APPROVAL")).isEqualTo(200);  // owner submits
         assertThat(jobStatus(draft, company.getUser(), "CLOSED")).isEqualTo(200);
         Job other = createJob(company, "Never submitted", JobStatus.DRAFT);

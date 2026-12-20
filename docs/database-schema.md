@@ -339,3 +339,7 @@ V25 adds two tables and changes no existing rows or released migrations. V24 is 
 Indexes: idx_conversations_company_activity(company_id, COALESCE(last_message_at,created_at) DESC,id DESC), idx_conversations_student_activity(student_id, same activity expression DESC,id DESC), idx_messages_conversation_chronological(conversation_id,created_at,id), partial idx_messages_unread_sender(conversation_id,sender_user_id) WHERE is_read=FALSE. The application_id UNIQUE constraint also supplies its index.
 
 Application row locking serializes conversation creation; conversation row locking serializes sends/read updates. Recipient marking only updates incoming messages. No hard-delete API or status cascade exists. See [API semantics](api-contract.md#application-scoped-private-messaging-v25) and [verification](datn/application-messaging-backend.md).
+
+## V28 — Sự kiện kiểm duyệt Job
+
+`job_moderation_events` lưu sự kiện tạo và đổi trạng thái Job thực với `job_id`, trạng thái trước/sau, loại actor, người thao tác nếu có, mã lý do và timestamp có múi giờ. FK tới Job/User và index `(job_id, id DESC)` hỗ trợ truy xuất sự kiện mới nhất. ID sự kiện này là điều kiện kiểm tra vòng duyệt cũ. Ghi sự kiện, trạng thái Job và thông báo dùng một giao dịch. V28 không cập nhật các dòng nghiệp vụ đã tồn tại hay tạo audit hồi tố.

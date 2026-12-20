@@ -1,84 +1,34 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { httpClient } from "../../services/api/httpClient";
 import { AdminDashboardPage } from "./AdminDashboardPage";
 
-vi.mock("../../services/api/httpClient", () => ({
-  httpClient: {
-    get: vi.fn(),
-  },
-}));
-
+vi.mock("../../services/api/httpClient", () => ({ httpClient: { get: vi.fn() } }));
 vi.mock("recharts", () => ({
-  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div data-testid="chart">{children}</div>,
-  BarChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  LineChart: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  CartesianGrid: () => null,
-  XAxis: () => null,
-  YAxis: () => null,
-  Tooltip: () => null,
-  Bar: () => null,
-  Line: () => null,
+  ResponsiveContainer: () => null, LineChart: () => null, CartesianGrid: () => null,
+  XAxis: () => null, YAxis: () => null, Tooltip: () => null, Line: () => null,
 }));
 
-const mockedGet = vi.mocked(httpClient.get);
-
-beforeEach(() => {
-  vi.resetAllMocks();
-  mockedGet.mockImplementation(async (url, config) => {
-    const params = (config?.params ?? {}) as Record<string, unknown>;
-    if (url === "/public/statistics") {
-      return { data: { success: true, message: "Success", data: { totalJobs: 16, totalCompanies: 2, totalStudents: 8, totalApplications: 8 } } };
-    }
-    if (url === "/admin/users" && params.role === "STUDENT") {
-      return { data: { success: true, message: "Success", data: { items: [], page: 1, size: 1, totalItems: 8, totalPages: 8 } } };
-    }
-    if (url === "/admin/users" && params.role === "COMPANY") {
-      return { data: { success: true, message: "Success", data: { items: [], page: 1, size: 1, totalItems: 2, totalPages: 2 } } };
-    }
-    if (url === "/admin/companies" && params.status === "PENDING") {
-      return { data: { success: true, message: "Success", data: { items: [], page: 1, size: 1, totalItems: 1, totalPages: 1 } } };
-    }
-    if (url === "/admin/companies") {
-      return { data: { success: true, message: "Success", data: { items: [], page: 1, size: 1, totalItems: 2, totalPages: 2 } } };
-    }
-    if (url === "/jobs" && params.status === "PENDING_APPROVAL") {
-      return {
-        data: {
-          success: true,
-          message: "Success",
-          data: {
-            items: [{ id: 99, companyId: 2, companyName: "Apex Cloud", title: "Pending Job", status: "PENDING_APPROVAL", deadline: null, publishedAt: null, createdAt: "2026-12-18T10:00:00" }],
-            page: 1,
-            size: 100,
-            totalItems: 1,
-            totalPages: 1,
-          },
-        },
-      };
-    }
-    return { data: { success: true, message: "Success", data: { items: [], page: 1, size: 100, totalItems: 0, totalPages: 0 } } };
+it("sends Vietnam calendar strings and opens drill-down using the applied range", async () => {
+  const get = vi.mocked(httpClient.get);
+  get.mockImplementation(async (url, config) => url.endsWith("/records") ? {
+    data: { data: { items: [{ id: 99, label: "Java intern", status: "DRAFT", eventAt: "2026-01-10T00:00:00" }],
+      totalItems: 1, totalPages: 1 } },
+  } : {
+    data: { data: {
+      fromDate: (config?.params as Record<string, string> | undefined)?.fromDate ?? "2026-01-01", toDate: (config?.params as Record<string, string> | undefined)?.toDate ?? "2026-01-30",
+      current: { STUDENTS: 12 }, period: { JOBS_CREATED: 1 }, jobStatuses: {}, dailyJobsCreated: [],
+    } },
   });
-});
-
-describe("AdminDashboardPage", () => {
-  it("renders genuine backend KPIs and omits unsupported hardcoded zero cards", async () => {
-    render(
-      <MemoryRouter>
-        <AdminDashboardPage />
-      </MemoryRouter>,
-    );
-
-    expect(await screen.findByText("Tổng ứng viên")).toBeInTheDocument();
-    expect(screen.getByText("Tổng nhà tuyển dụng")).toBeInTheDocument();
-    expect(screen.getByText("Tổng doanh nghiệp")).toBeInTheDocument();
-    expect(screen.getByText("Tổng việc làm")).toBeInTheDocument();
-    expect(screen.getByText("Tổng đơn ứng tuyển")).toBeInTheDocument();
-    expect(screen.getAllByText("Tin chờ duyệt").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Công ty chờ xác thực")).toBeInTheDocument();
-
-    expect(screen.queryByText("CV đã tải lên")).not.toBeInTheDocument();
-    expect(screen.queryByText("Báo cáo chưa xử lý")).not.toBeInTheDocument();
-  });
+  render(<MemoryRouter><AdminDashboardPage /></MemoryRouter>);
+  await screen.findByText("Tổng ứng viên");
+  fireEvent.change(screen.getByLabelText("Từ ngày"), { target: { value: "2026-01-10" } });
+  fireEvent.change(screen.getByLabelText("Đến ngày"), { target: { value: "2026-01-10" } });
+  fireEvent.click(screen.getByRole("button", { name: "Áp dụng" }));
+  fireEvent.click(await screen.findByRole("button", { name: /Tin tạo mới/ }));
+  expect(await screen.findByRole("link", { name: "Java intern" })).toHaveAttribute("href", "/admin/jobs/99");
+  expect(get).toHaveBeenCalledWith("/admin/dashboard/records", { params: expect.objectContaining({
+    metric: "JOBS_CREATED", fromDate: "2026-01-10", toDate: "2026-01-10", page: 1,
+  }) });
 });

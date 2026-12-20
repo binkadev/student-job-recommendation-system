@@ -23,7 +23,7 @@ class CvDeleteFailureIT extends AbstractPostgresWebIntegrationTest {
     private CvStorageService cvStorageService;
 
     @Test
-    void storageDeleteFailureReturnsErrorAndRollsBackCvMetadataDeletion() throws Exception {
+    void storageCleanupFailureAfterCommitDoesNotRestoreDeletedCvMetadata() throws Exception {
         Student student = createStudent("cv-delete-failure@student.test");
         CvFile cvFile = createCv(student, "delete-failure.pdf", false);
         AppException storageFailure = new AppException(
@@ -34,12 +34,10 @@ class CvDeleteFailureIT extends AbstractPostgresWebIntegrationTest {
 
         mockMvc.perform(delete("/api/students/me/cv/{cvId}", cvFile.getId())
                         .header(HttpHeaders.AUTHORIZATION, bearerToken(student.getUser())))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.success").value(false))
-                .andExpect(jsonPath("$.errorCode").value("INTERNAL_SERVER_ERROR"))
-                .andExpect(jsonPath("$.message").value("Failed to delete CV file"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
 
-        assertThat(cvFileRepository.findById(cvFile.getId())).isPresent();
+        assertThat(cvFileRepository.findById(cvFile.getId())).isEmpty();
         verify(cvStorageService).delete(any(CvFile.class));
     }
 }

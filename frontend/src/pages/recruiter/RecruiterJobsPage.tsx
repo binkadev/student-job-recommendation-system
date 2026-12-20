@@ -5,6 +5,7 @@ import { PageContainer } from "../../components/common/PageContainer";
 import { PageHeader } from "../../components/common/PageHeader";
 import { AuroraHero } from "../../components/common/AuroraHero";
 import { Pagination } from "../../components/common/Pagination";
+import { getApiErrorMessage } from "../../utils/apiErrors";
 import { SectionHeader } from "../../components/common/SectionHeader";
 import { ErrorState } from "../../components/feedback/ErrorState";
 import { EmptyState } from "../../components/feedback/EmptyState";
@@ -46,6 +47,7 @@ interface JobSkillResponse {
   skillId: number;
   skillName: string;
   normalizedName: string;
+  aiSupported?: boolean;
   category: string | null;
   importance: SkillImportance | null;
   minLevel: SkillLevel | null;
@@ -69,9 +71,11 @@ interface JobResponse {
   closedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  moderationEventId?: number;
 }
 
 interface JobDetailResponse extends JobResponse {
+  moderation?: { eventId: number; actor?: string; reason?: string };
   description: string | null;
   requirements: string | null;
   benefits: string | null;
@@ -112,6 +116,7 @@ interface JobFormState {
   currency: string;
   deadline: string;
   skillIds: string[];
+  skillNames: Record<string, string>;
   skillConfig: Record<string, SkillConfig>;
 }
 
@@ -182,6 +187,7 @@ const DEFAULT_FORM: JobFormState = {
   currency: "đồng",
   deadline: "",
   skillIds: [],
+  skillNames: {},
   skillConfig: {},
 };
 
@@ -353,9 +359,9 @@ function RecruiterJobsList({ showToast, company, companyLoading }: { showToast: 
     }
 
     try {
-      await updateJobStatus(job.id, nextStatus);
+      const confirmedJob = await updateJobStatus(job.id, nextStatus, job.moderationEventId);
       setReloadKey((current) => current + 1);
-      showToast({ type: "success", title: "Đã cập nhật trạng thái tin", message: JOB_STATUS_LABELS[nextStatus] });
+      showToast({ type: "success", title: "Đã cập nhật trạng thái tin", message: JOB_STATUS_LABELS[confirmedJob?.status ?? nextStatus] });
     } catch (error) {
       showToast({ type: "error", title: "Không thể cập nhật trạng thái", message: getErrorMessage(error) });
     }
@@ -488,7 +494,7 @@ function PrepareJobDraft({ job, onChanged }: { job: JobDetailResponse; onChanged
     inFlight.current = true;
     setPending(true);
     try {
-      await updateJobStatus(job.id, target);
+      await updateJobStatus(job.id, target, job.moderation?.eventId);
       setConfirmClose(false);
       onChanged();
       showToast({ type: "success", title: target === "DRAFT" ? "Đã đưa tin về nháp" : "Đã đóng tin", message: "Mọi lần gửi lại đều cần Admin phê duyệt trước khi công khai." });
@@ -642,6 +648,8 @@ function JobPreviewView({ job, company }: { job: JobDetailResponse; company: Com
               title="Kỹ năng yêu cầu"
               description={job.skills?.length ? `${job.skills.length} kỹ năng kèm mức độ quan trọng và trình độ tối thiểu.` : undefined}
             />
+            {job.skills?.some((skill) => skill.aiSupported === false) &&
+              <p className="mb-3 text-sm text-amber-800">Kỹ năng đã lưu. Tin chờ bổ sung từ vựng AI trước khi đăng.</p>}
             {job.skills?.length ? (
               <div className="grid gap-3 sm:grid-cols-2">
                 {job.skills.map((skill) => (
@@ -722,7 +730,10 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
   useEffect(() => {
     if (Object.keys(errors).length) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [errors]);
-  const skillsQuery = useAsyncData(() => getSkills(), []);
+  const [skillKeyword, setSkillKeyword] = useState("");
+  const [skillSearch, setSkillSearch] = useState("");
+  const [skillPage, setSkillPage] = useState(1);
+  const skillsQuery = useAsyncData(() => getSkills(skillSearch, skillPage), [skillSearch, skillPage]);
   const editing = mode === "edit";
   const verifiedCompany = Boolean(company && isCompanyVerified(company));
   const deadlineMinDate = getNextDateValue(job?.createdAt);
@@ -739,21 +750,27 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function toggleSkill(skillId: number, checked: boolean) {
-    const value = String(skillId);
+  function toggleSkill(value: string, name: string, checked: boolean) {
     setForm((current) => {
       const skillConfig = { ...current.skillConfig };
-      if (checked) skillConfig[value] = skillConfig[value] ?? { ...DEFAULT_SKILL_CONFIG };
-      else delete skillConfig[value];
+      const skillNames = { ...current.skillNames };
+      if (checked) {
+        skillConfig[value] = skillConfig[value] ?? DEFAULT_SKILL_CONFIG;
+        skillNames[value] = name;
+      } else {
+        delete skillConfig[value];
+        delete skillNames[value];
+      }
       return {
         ...current,
         skillIds: checked ? Array.from(new Set([...current.skillIds, value])) : current.skillIds.filter((item) => item !== value),
+        skillNames,
         skillConfig,
       };
     });
   }
 
-  function updateSkillConfig(skillId: number, patch: Partial<SkillConfig>) {
+  function updateSkillConfig(skillId: string, patch: Partial<SkillConfig>) {
     const key = String(skillId);
     setForm((current) => ({
       ...current,
@@ -761,8 +778,9 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
     }));
   }
 
-  function validate() {
+  function validate(targetStatus: JobStatus) {
     const nextErrors: Record<string, string> = {};
+    if (targetStatus === "PENDING_APPROVAL" && !form.skillIds.length) nextErrors.skills = "Thêm ít nhất một kỹ năng trước khi gửi duyệt.";
     if (!form.title.trim()) nextErrors.title = "Vui lòng nhập tiêu đề tin.";
     if (form.title.trim().length > maxJobTitleLength) nextErrors.title = `Tiêu đề tối đa ${maxJobTitleLength} ký tự.`;
     if (!form.location) nextErrors.location = "Vui lòng chọn tỉnh/thành.";
@@ -781,8 +799,8 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
   }
 
   async function save(nextStatus?: JobStatus) {
-    if (!validate()) return;
     const targetStatus = nextStatus ?? form.status;
+    if (!validate(targetStatus)) return;
     if (targetStatus !== "DRAFT" && !verifiedCompany) {
       showToast({ type: "error", title: "Công ty chưa được xác thực", message: "Bạn chỉ có thể gửi duyệt tin sau khi admin xác thực công ty." });
       return;
@@ -792,9 +810,11 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
       const { status, ...content } = buildJobPayload({ ...form, status: targetStatus });
       if (editing && job) {
         if (formChanged || targetStatus === "DRAFT") await updateJob(job.id, content);
-        if (status !== job.status) await updateJobStatus(job.id, status);
+        const confirmedJob = status !== job.status
+          ? await updateJobStatus(job.id, status, job.moderation?.eventId) : job;
         onSaved?.();
-        showToast({ type: "success", title: "Đã cập nhật tin tuyển dụng" });
+        showToast({ type: "success", title: "Đã cập nhật tin tuyển dụng",
+          message: JOB_STATUS_LABELS[confirmedJob?.status ?? status] });
       } else {
         const created = await createJob({ ...content, status });
         showToast({
@@ -844,45 +864,78 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
           </Card>
 
           <Card>
-            <SectionHeader title="3. Kỹ năng yêu cầu" description={`Đã chọn ${form.skillIds.length} kỹ năng. Chọn kỹ năng phù hợp với yêu cầu tuyển dụng.`} />
-            {skillsQuery.loading ? <LoadingState /> : null}
-            {!skillsQuery.loading && skillsQuery.error ? <ErrorState message={skillsQuery.error} /> : null}
-            {!skillsQuery.loading && skillsQuery.data?.length === 0 ? <EmptyState message="Chưa có danh mục kỹ năng." /> : null}
-            <div className="grid gap-2 md:grid-cols-2">
-              {(skillsQuery.data ?? []).map((skill) => (
-                <div key={skill.id} className="space-y-2">
-                <label className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition-colors focus-within:ring-2 focus-within:ring-brand-200 ${selectedSkillIds.has(String(skill.id)) ? "border-brand-300 bg-brand-50" : "border-slate-200 hover:border-brand-200"}`}>
-                  <input className="h-4 w-4 shrink-0 accent-brand-600" type="checkbox" checked={selectedSkillIds.has(String(skill.id))} onChange={(event) => toggleSkill(skill.id, event.target.checked)} />
-                  <span>
-                    <strong className="block text-slate-900">{skill.name}</strong>
-                    <span className="text-xs text-slate-500">{skill.category || "Chưa phân loại"}</span>
-                  </span>
-                </label>
-                {selectedSkillIds.has(String(skill.id)) ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <Select
-                      label={`Mức độ quan trọng - ${skill.name}`}
-                      value={form.skillConfig[String(skill.id)]?.importance ?? ""}
-                      onChange={(event) => updateSkillConfig(skill.id, { importance: (event.target.value || null) as SkillImportance | null })}
-                      options={[...(form.skillConfig[String(skill.id)]?.importance ? [] : [{ label: "Chưa xác định", value: "" }]), ...Object.entries(SKILL_IMPORTANCE_LABELS).map(([value, label]) => ({ value, label }))]}
-                    />
-                    <Select
-                      label={`Trình độ tối thiểu - ${skill.name}`}
-                      value={form.skillConfig[String(skill.id)]?.minLevel ?? ""}
-                      onChange={(event) => updateSkillConfig(skill.id, { minLevel: (event.target.value || null) as SkillLevel | null })}
-                      options={[...(form.skillConfig[String(skill.id)]?.minLevel ? [] : [{ label: "Chưa xác định", value: "" }]), ...Object.entries(SKILL_LEVEL_LABELS).map(([value, label]) => ({ value, label }))]}
-                    />
-                  </div>
-                ) : null}
+            <SectionHeader title="3. Kỹ năng yêu cầu" description={"Đã chọn " + form.skillIds.length + " kỹ năng."} />
+            <div className="flex flex-wrap items-end gap-2">
+              <Input label="Tìm hoặc nhập tên kỹ năng" value={skillKeyword} maxLength={150}
+                error={errors.skills} onChange={(event) => setSkillKeyword(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    setSkillSearch(skillKeyword.trim());
+                    setSkillPage(1);
+                  }
+                }} />
+              <Button type="button" variant="secondary" onClick={() => {
+                setSkillSearch(skillKeyword.trim());
+                setSkillPage(1);
+              }}>Tìm kỹ năng</Button>
+              <Button type="button" variant="secondary"
+                disabled={!skillKeyword.trim() || Object.values(form.skillNames).some((name) =>
+                  comparableSkillName(name) === comparableSkillName(skillKeyword))}
+                onClick={() => {
+                  const name = skillKeyword.trim();
+                  toggleSkill("name:" + comparableSkillName(name), name, true);
+                  setSkillKeyword("");
+                }}>Thêm tên nhập tay</Button>
+            </div>
+            {skillsQuery.loading && <LoadingState />}
+            {!skillsQuery.loading && skillsQuery.error && <ErrorState message={skillsQuery.error} />}
+            {!skillsQuery.loading && !skillsQuery.error && skillsQuery.data && (
+              <>
+                {skillsQuery.data.items.length === 0 && <EmptyState message="Chưa tìm thấy kỹ năng phù hợp." />}
+                <div className="my-3 grid gap-2 md:grid-cols-2">
+                  {skillsQuery.data.items.map((skill) => (
+                    <label key={skill.id} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm">
+                      <input type="checkbox" checked={selectedSkillIds.has(String(skill.id))}
+                        onChange={(event) => toggleSkill(String(skill.id), skill.name, event.target.checked)} />
+                      {skill.name}
+                    </label>
+                  ))}
                 </div>
-              ))}
+                <Pagination page={skillPage} totalPages={skillsQuery.data.totalPages} onPageChange={setSkillPage} />
+              </>
+            )}
+            <div className="mt-3 space-y-3">
+              {form.skillIds.map((id) => {
+                const name = form.skillNames[id];
+                const config = form.skillConfig[id];
+                return (
+                  <div key={id} className="rounded-xl border border-slate-200 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <strong>{name}</strong>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => toggleSkill(id, name, false)}>Bỏ {name}</Button>
+                    </div>
+                    {id.startsWith("name:") && <p className="my-2 text-sm text-slate-600">Nếu tên này nằm ngoài từ vựng AI, kỹ năng vẫn được lưu và tin phải chờ bổ sung từ vựng trước khi đăng.</p>}
+                    {job?.skills.find((skill) => String(skill.skillId) === id)?.aiSupported === false &&
+                      <p className="my-2 text-sm text-amber-800">Chờ bổ sung từ vựng AI trước khi đăng.</p>}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <Select label={"Mức độ quan trọng - " + name} value={config?.importance ?? ""}
+                        onChange={(event) => updateSkillConfig(id, { importance: (event.target.value || null) as SkillImportance | null })}
+                        options={[{label: "Chưa xác định", value: ""}, ...Object.entries(SKILL_IMPORTANCE_LABELS).map(([value, label]) => ({ value, label }))]} />
+                      <Select label={"Trình độ tối thiểu - " + name} value={config?.minLevel ?? ""}
+                        onChange={(event) => updateSkillConfig(id, { minLevel: (event.target.value || null) as SkillLevel | null })}
+                        options={[{label: "Chưa xác định", value: ""}, ...Object.entries(SKILL_LEVEL_LABELS).map(([value, label]) => ({ value, label }))]} />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </Card>
         </div>
 
         <aside className="min-w-0 space-y-5">
           <Card>
-            <SectionHeader title="Lưu và gửi duyệt" description="Lưu nháp để tiếp tục hoàn thiện. Tin gửi duyệt cần được admin phê duyệt trước khi hiển thị tuyển dụng." />
+            <SectionHeader title="Lưu và gửi duyệt" description="Lưu nháp để tiếp tục hoàn thiện. Sau khi gửi, trạng thái thực tế cho biết tin đã được đăng hay cần Admin xem xét." />
             <div className="rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-600"><p className="break-words font-semibold text-slate-900">{form.title.trim() || "Tiêu đề chưa nhập"}</p><p>{form.location || "Chưa chọn địa điểm"}</p><p>{form.skillIds.length} kỹ năng đã chọn</p></div>
             {!verifiedCompany ? <EmptyState message={`Trạng thái công ty hiện tại: ${company ? COMPANY_STATUS_LABELS[company.status] : "Chưa cập nhật"}. Chỉ công ty đã xác thực mới được gửi tin sang admin chờ duyệt.`} /> : null}
             <div className="mt-5 flex flex-col gap-2">
@@ -1346,14 +1399,15 @@ function isCompanyVerified(company: CompanyResponse) {
   return company.status === "VERIFIED";
 }
 
-async function getSkills() {
+async function getSkills(keyword: string, page: number) {
   const response = await httpClient.get<ApiResponse<PageResponse<SkillResponse>>>("/skills", {
-    params: {
-      page: 1,
-      size: 100,
-    },
+    params: { page, size: 20, keyword: keyword || undefined },
   });
-  return response.data.data.items;
+  return response.data.data;
+}
+
+function comparableSkillName(name: string) {
+  return name.trim().replace(/\s+/gu, " ").toLocaleLowerCase("vi");
 }
 
 async function createJob(payload: ReturnType<typeof buildJobPayload>) {
@@ -1366,8 +1420,9 @@ async function updateJob(jobId: number, payload: Omit<ReturnType<typeof buildJob
   return response.data.data;
 }
 
-async function updateJobStatus(jobId: number, status: JobStatus) {
-  const response = await httpClient.patch<ApiResponse<JobDetailResponse>>(`/jobs/${jobId}/status`, { status });
+async function updateJobStatus(jobId: number, status: JobStatus, expectedModerationEventId?: number) {
+  const payload = expectedModerationEventId === undefined ? { status } : { status, expectedModerationEventId };
+  const response = await httpClient.patch<ApiResponse<JobDetailResponse>>(`/jobs/${jobId}/status`, payload);
   return response.data.data;
 }
 
@@ -1391,6 +1446,7 @@ function mapJobToForm(job: JobDetailResponse): JobFormState {
     currency: "đồng",
     deadline: job.deadline ? job.deadline.slice(0, 10) : "",
     skillIds: job.skills?.map((skill) => String(skill.skillId)) ?? [],
+    skillNames: Object.fromEntries((job.skills ?? []).map((skill) => [String(skill.skillId), skill.skillName])),
     skillConfig: Object.fromEntries((job.skills ?? []).map((skill) => [String(skill.skillId), { importance: skill.importance ?? null, minLevel: skill.minLevel ?? null }])),
   };
 }
@@ -1427,7 +1483,7 @@ function buildJobPayload(form: JobFormState) {
     currency: "đồng",
     deadline: emptyToNull(form.deadline),
     skills: form.skillIds.map((skillId) => ({
-      skillId: Number(skillId),
+      ...(skillId.startsWith("name:") ? { skillName: form.skillNames[skillId] } : { skillId: Number(skillId) }),
       importance: (form.skillConfig[skillId] ?? DEFAULT_SKILL_CONFIG).importance,
       minLevel: (form.skillConfig[skillId] ?? DEFAULT_SKILL_CONFIG).minLevel,
     })),
@@ -1519,9 +1575,5 @@ function formatDateTime(value?: string | null) {
 }
 
 function getErrorMessage(error: unknown) {
-  if (typeof error === "object" && error && "response" in error) {
-    const response = (error as { response?: { data?: { message?: string } } }).response;
-    return response?.data?.message ?? "Vui lòng thử lại.";
-  }
-  return "Vui lòng thử lại.";
+  return getApiErrorMessage(error, "Vui lòng thử lại.");
 }

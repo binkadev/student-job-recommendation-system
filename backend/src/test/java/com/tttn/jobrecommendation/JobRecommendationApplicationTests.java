@@ -7,6 +7,7 @@ import com.tttn.jobrecommendation.modules.company.repository.CompanyRepository;
 import com.tttn.jobrecommendation.modules.company.repository.SavedCandidateRepository;
 import com.tttn.jobrecommendation.modules.cv.repository.CvFileRepository;
 import com.tttn.jobrecommendation.modules.job.repository.JobRepository;
+import com.tttn.jobrecommendation.modules.job.repository.JobModerationAuditRepository;
 import com.tttn.jobrecommendation.modules.job.repository.JobSkillRepository;
 import com.tttn.jobrecommendation.modules.job.repository.SavedJobRepository;
 import com.tttn.jobrecommendation.modules.recommendation.repository.RecommendationResultRepository;
@@ -52,6 +53,9 @@ class JobRecommendationApplicationTests {
 
     @MockitoBean
     private JobRepository jobRepository;
+
+    @MockitoBean
+    private JobModerationAuditRepository jobModerationAuditRepository;
 
     @MockitoBean
     private JobSkillRepository jobSkillRepository;

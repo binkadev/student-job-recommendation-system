@@ -58,5 +58,6 @@ public class CreateJobRequest {
     private LocalDate deadline;
 
     @Valid
-    private List<JobSkillRequest> skills;
+    @Size(max = 100)
+    private List<@NotNull JobSkillRequest> skills;
 }

@@ -3,6 +3,8 @@ package com.tttn.jobrecommendation.common.exception;
 import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
+    JOB_SKILLS_REQUIRED("JOB_SKILLS_REQUIRED", "Add at least one skill before submitting the job", HttpStatus.BAD_REQUEST),
+    JOB_SKILL_VOCABULARY_PENDING("JOB_SKILL_VOCABULARY_PENDING", "The job has a skill outside the AI vocabulary", HttpStatus.CONFLICT),
     RECRUITMENT_STATE_CONFLICT("RECRUITMENT_STATE_CONFLICT", "State changed; reload before responding", HttpStatus.CONFLICT),
     INVITATION_ALREADY_PENDING("INVITATION_ALREADY_PENDING", "An invitation is already pending", HttpStatus.CONFLICT),
     REPORT_EXPORT_LIMIT_EXCEEDED("REPORT_EXPORT_LIMIT_EXCEEDED", "Report exceeds export row limit; narrow filters", HttpStatus.UNPROCESSABLE_ENTITY),

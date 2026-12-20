@@ -10,7 +10,7 @@ import { RecruiterJobsPage } from "./RecruiterJobsPage";
 vi.mock("../../services/api/httpClient", () => ({ httpClient: { get: vi.fn(), put: vi.fn(), post: vi.fn(), patch: vi.fn() } }));
 const envelope = (data: unknown) => ({ data: { data, success: true } });
 let companyStatus = "VERIFIED";
-let job = { id: 42, companyId: 7, companyName: "Synthetic Company", title: "Java Intern", status: "DRAFT", description: "Develop services with a mentor.", requirements: "Java", benefits: "Mentoring", location: "Hà Nội", jobType: "INTERNSHIP", workingModel: "HYBRID", salaryMin: null, salaryMax: null, currency: "VND", deadline: "2099-12-31", skills: [], createdAt: "2026-01-01T00:00:00" };
+let job = { id: 42, companyId: 7, companyName: "Synthetic Company", title: "Java Intern", status: "DRAFT", description: "Develop services with a mentor.", requirements: "Java", benefits: "Mentoring", location: "Hà Nội", jobType: "INTERNSHIP", workingModel: "HYBRID", salaryMin: null, salaryMax: null, currency: "VND", deadline: "2099-12-31", skills: [{ id: 1, skillId: 10, skillName: "Java", importance: "REQUIRED" }], createdAt: "2026-01-01T00:00:00" };
 beforeEach(() => {
   vi.resetAllMocks(); companyStatus = "VERIFIED"; job = { ...job, status: "DRAFT", title: "Java Intern" };
   vi.mocked(httpClient.get).mockImplementation(async (url) => {

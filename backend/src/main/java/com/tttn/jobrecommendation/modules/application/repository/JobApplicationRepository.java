@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.Set;
 
 public interface JobApplicationRepository extends JpaRepository<JobApplication, Long>, JpaSpecificationExecutor<JobApplication> {
+    boolean existsByJobId(Long jobId);
 
     // Lock only the application table (optional CV joins cannot be FOR UPDATE in PostgreSQL).
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

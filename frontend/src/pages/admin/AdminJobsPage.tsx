@@ -16,7 +16,7 @@ import { Input } from "../../components/ui/Input";
 import { Modal } from "../../components/ui/Modal";
 import { Select } from "../../components/ui/Select";
 import { Table } from "../../components/ui/Table";
-import { Textarea } from "../../components/ui/Textarea";
+import { getApiErrorMessage } from "../../utils/apiErrors";
 import { useAsyncData } from "../../hooks/useAsyncData";
 import { useToast } from "../../hooks/useToast";
 import { httpClient } from "../../services/api/httpClient";
@@ -67,9 +67,11 @@ interface JobResponse {
   closedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  moderationEventId?: number;
 }
 
 interface JobDetailResponse extends JobResponse {
+  moderation?: { eventId: number; actor?: string; reason?: string };
   description: string | null;
   requirements: string | null;
   benefits: string | null;
@@ -125,7 +127,7 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [actionType, setActionType] = useState<JobAction>(null);
   const [actionTarget, setActionTarget] = useState<JobResponse | JobDetailResponse | null>(null);
-  const [actionReason, setActionReason] = useState("");
+  const [actionPending, setActionPending] = useState(false);
 
   const effectiveFilters = { ...filters, status: mode === "pending" ? "PENDING_APPROVAL" : filters.status };
   const jobsQuery = useAsyncData(() => getJobs(effectiveFilters), [
@@ -143,6 +145,7 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
   const jobs = result?.items ?? [];
   const selectedJob = detailQuery.data ?? jobs.find((job) => String(job.id) === jobId) ?? null;
   const allPageSelected = jobs.length > 0 && jobs.every((job) => selectedIds.includes(job.id));
+  const selectedPending = jobs.filter((job) => selectedIds.includes(job.id) && job.status === "PENDING_APPROVAL");
   const selectedActiveIds = jobs.filter((job) => selectedIds.includes(job.id) && getEffectiveJobStatus(job) === "ACTIVE").map((job) => job.id);
   const filterOptions = useMemo(() => ({
     jobTypes: Object.entries(JOB_TYPE_LABELS).map(([value, label]) => ({ value, label })),
@@ -166,13 +169,15 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
   function openAction(action: JobAction, job: JobResponse | JobDetailResponse | null = null) {
     setActionType(action);
     setActionTarget(job);
-    setActionReason("");
   }
 
   async function confirmAction() {
+    if (actionPending) return;
+    setActionPending(true);
+    const eventId = actionTarget && isJobDetail(actionTarget) ? actionTarget.moderation?.eventId : actionTarget?.moderationEventId;
     try {
       if (actionType === "bulkApprove") {
-        await Promise.all(selectedIds.map((id) => updateJobStatus(id, "ACTIVE")));
+        await Promise.all(selectedPending.map((job) => updateJobStatus(job.id, "ACTIVE", job.moderationEventId)));
         showToast({ type: "success", title: "Đã duyệt các tin đã chọn" });
         setSelectedIds([]);
       }
@@ -182,31 +187,34 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
         setSelectedIds([]);
       }
       if (actionTarget && actionType === "approve") {
-        await updateJobStatus(actionTarget.id, "ACTIVE");
+        await updateJobStatus(actionTarget.id, "ACTIVE", eventId);
         showToast({ type: "success", title: "Đã duyệt tin tuyển dụng" });
       }
       if (actionTarget && actionType === "reject") {
-        await updateJobStatus(actionTarget.id, "REJECTED");
+        await updateJobStatus(actionTarget.id, "REJECTED", eventId);
         showToast({ type: "success", title: "Đã từ chối tin tuyển dụng" });
       }
       if (actionTarget && actionType === "pending") {
-        await updateJobStatus(actionTarget.id, "PENDING_APPROVAL");
+        await updateJobStatus(actionTarget.id, "PENDING_APPROVAL", eventId);
         showToast({ type: "success", title: "Đã chuyển tin về chờ duyệt" });
       }
       if (actionTarget && actionType === "close") {
-        await updateJobStatus(actionTarget.id, "CLOSED");
+        await updateJobStatus(actionTarget.id, "CLOSED", eventId);
         showToast({ type: "success", title: "Đã đóng tin tuyển dụng" });
       }
       if (actionTarget && actionType === "reopen") {
-        await updateJobStatus(actionTarget.id, "ACTIVE");
-        showToast({ type: "success", title: "Đã mở lại tin tuyển dụng" });
+        await updateJobStatus(actionTarget.id, "DRAFT", eventId);
+        showToast({ type: "success", title: "Đã đưa tin về nháp" });
       }
       setActionType(null);
       setActionTarget(null);
-      setActionReason("");
       setReloadKey((value) => value + 1);
-    } catch {
-      showToast({ type: "error", title: "Không thể cập nhật trạng thái tin" });
+    } catch (error) {
+      setActionType(null);
+      setReloadKey((value) => value + 1);
+      showToast({ type: "error", title: "Không thể cập nhật trạng thái tin", message: getApiErrorMessage(error) });
+    } finally {
+      setActionPending(false);
     }
   }
 
@@ -276,10 +284,13 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
           <aside className="space-y-4">
             <Card>
               <SectionHeader title="Thao tác trạng thái" />
+              {selectedJobDetail?.moderation?.reason && (
+                <p className="mb-3 text-sm text-slate-600">Xử lý gần nhất: {moderationReason(selectedJobDetail.moderation.reason)}</p>
+              )}
               <div className="grid gap-2">
                 {getEffectiveJobStatus(selectedJob) === "PENDING_APPROVAL" ? <Button onClick={() => openAction("approve", selectedJob)}>Duyệt tin</Button> : null}
                 {getEffectiveJobStatus(selectedJob) === "PENDING_APPROVAL" ? <Button variant="danger" onClick={() => openAction("reject", selectedJob)}>Từ chối</Button> : null}
-                {getEffectiveJobStatus(selectedJob) !== "PENDING_APPROVAL" ? <Button variant="secondary" onClick={() => openAction("pending", selectedJob)}>Chuyển về chờ duyệt</Button> : null}
+                {selectedJob.status === "DRAFT" ? <Button variant="secondary" onClick={() => openAction("pending", selectedJob)}>Gửi duyệt</Button> : null}
                 {getEffectiveJobStatus(selectedJob) === "ACTIVE" ? <Button variant="secondary" onClick={() => openAction("close", selectedJob)}>Đóng tin</Button> : null}
                 {getEffectiveJobStatus(selectedJob) === "CLOSED" ? <Button variant="secondary" onClick={() => openAction("reopen", selectedJob)}>Mở lại</Button> : null}
               </div>
@@ -287,7 +298,7 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
           </aside>
         </div>
 
-        <JobActionModal actionType={actionType} target={actionTarget} selectedCount={selectedIds.length} reason={actionReason} setReason={setActionReason} onClose={() => setActionType(null)} onConfirm={() => void confirmAction()} />
+        <JobActionModal actionType={actionType} target={actionTarget} selectedCount={actionType === "bulkApprove" ? selectedPending.length : selectedActiveIds.length} pending={actionPending} onClose={() => setActionType(null)} onConfirm={() => void confirmAction()} />
       </PageContainer>
     );
   }
@@ -318,7 +329,7 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
           <span className="text-sm text-slate-500">Đã chọn {selectedIds.length} tin</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={selectedIds.length === 0} onClick={() => openAction("bulkApprove")}>Duyệt nhiều tin</Button>
+          <Button size="sm" disabled={selectedPending.length === 0} onClick={() => openAction("bulkApprove")}>Duyệt nhiều tin</Button>
           <Button size="sm" variant="secondary" disabled={selectedActiveIds.length === 0} onClick={() => openAction("bulkClose")}>Đóng nhiều tin</Button>
         </div>
       </div>
@@ -344,7 +355,7 @@ export function AdminJobsPage({ mode = "list" }: { mode?: "list" | "pending" | "
         <Pagination page={result?.page ?? filters.page} totalPages={result?.totalPages ?? 1} onPageChange={(page) => updateFilter("page", page)} />
       </div>
 
-      <JobActionModal actionType={actionType} target={actionTarget} selectedCount={selectedIds.length} reason={actionReason} setReason={setActionReason} onClose={() => setActionType(null)} onConfirm={() => void confirmAction()} />
+      <JobActionModal actionType={actionType} target={actionTarget} selectedCount={actionType === "bulkApprove" ? selectedPending.length : selectedActiveIds.length} pending={actionPending} onClose={() => setActionType(null)} onConfirm={() => void confirmAction()} />
     </PageContainer>
   );
 }
@@ -399,34 +410,28 @@ function JobActionModal({
   actionType,
   target,
   selectedCount,
-  reason,
-  setReason,
+  pending,
   onClose,
   onConfirm,
 }: {
   actionType: JobAction;
   target: JobResponse | JobDetailResponse | null;
   selectedCount: number;
-  reason: string;
-  setReason: (value: string) => void;
+  pending: boolean;
   onClose: () => void;
   onConfirm: () => void;
 }) {
   const title = getActionTitle(actionType);
-  const showReason = actionType === "reject" || actionType === "pending" || actionType === "close" || actionType === "bulkClose";
+
 
   return (
     <Modal open={Boolean(actionType)} title={title} onClose={onClose}>
       <div className="space-y-4">
         <p className="break-words text-sm text-slate-700">{target ? <strong>{target.title}</strong> : <strong>{selectedCount} tin đã chọn</strong>}</p>
-        {showReason ? (
-          <Textarea label="Ghi chú nội bộ" value={reason} onChange={(event) => setReason(event.target.value)} />
-        ) : (
-          <p className="text-sm text-slate-600">Xác nhận cập nhật trạng thái tin tuyển dụng.</p>
-        )}
+        <p className="text-sm text-slate-600">Xác nhận cập nhật trạng thái tin tuyển dụng.</p>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>Hủy</Button>
-          <Button variant={actionType === "reject" || actionType === "close" || actionType === "bulkClose" ? "danger" : "primary"} onClick={onConfirm}>Xác nhận</Button>
+          <Button variant={actionType === "reject" || actionType === "close" || actionType === "bulkClose" ? "danger" : "primary"} loading={pending} onClick={onConfirm}>Xác nhận</Button>
         </div>
       </div>
     </Modal>
@@ -531,8 +536,22 @@ function paginateJobs(items: JobResponse[], page: number): PageResponse<JobRespo
   };
 }
 
-async function updateJobStatus(jobId: number, status: BackendJobStatus) {
-  await httpClient.patch<ApiResponse<JobDetailResponse>>(`/jobs/${jobId}/status`, { status });
+async function updateJobStatus(jobId: number, status: BackendJobStatus, expectedModerationEventId?: number) {
+  const payload = expectedModerationEventId === undefined ? { status } : { status, expectedModerationEventId };
+  await httpClient.patch<ApiResponse<JobDetailResponse>>(`/jobs/${jobId}/status`, payload);
+}
+
+function moderationReason(reason: string) {
+  const labels: Record<string, string> = {
+    DRAFT_CREATED: "Lưu nháp", MANUAL_SUBMISSION: "Chờ Admin xem xét",
+    MANUAL_APPROVED: "Admin đã duyệt", MANUAL_REJECTED: "Admin đã từ chối",
+    AUTO_APPROVED_V1: "Hệ thống tự động duyệt",
+    SKILL_VOCABULARY_PENDING: "Chờ bổ sung từ vựng AI", MANUAL_HISTORY_V1: "Cần xem lịch sử gửi duyệt",
+    POSSIBLE_DUPLICATE_V1: "Có tin cùng tiêu đề", RISK_SIGNAL_V1: "Nội dung cần kiểm tra",
+    EXTERNAL_CONTACT_V1: "Có liên kết hoặc thông tin liên hệ ngoài hệ thống",
+    MANUAL_ELIGIBILITY_V1: "Chưa đủ điều kiện tự duyệt", STATUS_CHANGED: "Đã đổi trạng thái",
+  };
+  return labels[reason] ?? reason;
 }
 
 function getEffectiveJobStatus(job: Pick<JobResponse, "status" | "deadline">): BackendJobStatus {

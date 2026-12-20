@@ -4,6 +4,7 @@ import com.tttn.jobrecommendation.common.enums.JobType;
 import com.tttn.jobrecommendation.common.enums.WorkingModel;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -48,7 +49,8 @@ public class UpdateJobRequest {
     private LocalDate deadline;
 
     @Valid
-    private List<JobSkillRequest> skills;
+    @Size(max = 100)
+    private List<@NotNull JobSkillRequest> skills;
 
     @JsonAnySetter
     public void rejectUnknownField(String name, Object value) {

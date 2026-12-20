@@ -10,6 +10,7 @@ import java.util.List;
 public interface JobSkillRepository extends JpaRepository<JobSkill, Long> {
 
     boolean existsByJobIdAndSkillId(Long jobId, Long skillId);
+    boolean existsBySkillId(Long skillId);
 
     @EntityGraph(attributePaths = {"skill"})
     List<JobSkill> findByJobIdOrderByIdAsc(Long jobId);

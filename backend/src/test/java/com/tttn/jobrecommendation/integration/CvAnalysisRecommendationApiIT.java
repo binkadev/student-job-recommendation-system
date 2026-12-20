@@ -587,13 +587,11 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
         List<Long> firstRun = jobRepository.findTopCandidateJobIdsForRecommendation(
                 today,
                 List.of("java"),
-                "java",
                 10
         );
         List<Long> secondRun = jobRepository.findTopCandidateJobIdsForRecommendation(
                 today,
                 List.of("java"),
-                "java",
                 10
         );
 
@@ -609,7 +607,6 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
         List<Long> limitedTop3 = jobRepository.findTopCandidateJobIdsForRecommendation(
                 today,
                 List.of("java"),
-                "java",
                 3
         );
         assertThat(limitedTop3).containsExactly(
@@ -621,7 +618,6 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
         List<Long> limitedTop2 = jobRepository.findTopCandidateJobIdsForRecommendation(
                 today,
                 List.of("java"),
-                "java",
                 2
         );
         assertThat(limitedTop2).containsExactly(
