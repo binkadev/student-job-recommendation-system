@@ -4,8 +4,8 @@
 
 ## 1. Chốt nguồn và hạ tầng thực tế
 
-- [PR #112](https://github.com/binkadev/student-job-recommendation-system/pull/112) đích `master`. RC ứng dụng đã nghiệm thu `6389f349b80bd0ddeb1fc24425d95870b3d4c9de`. Commit bổ sung trên PR chỉ sửa smoke test Flyway và xuất lỗi kiểm thử. Bản V27 GitHub trước thay đổi `319a4c4b9e03e5cbb3a62f758eedcdf125dd34cd`. Không gán SHA này cho AWS nếu nhãn image hoặc lịch sử triển khai chưa xác nhận.
-- Chờ review thực, đủ sáu check (hai image builds, Backend, Frontend, AI và Core Smoke), không có CI đỏ, và base không đổi chưa kiểm tra. Merge qua PR giữ lịch sử, dùng kết quả GitHub để xác thực SHA hợp nhất rồi tag **`v28.0.0`**. Workflow container publish Backend/AI trên GHCR. Frontend không có job GHCR và cần build trên runner hoặc máy Linux amd64 đã được Bao duyệt.
+- [PR #112](https://github.com/binkadev/student-job-recommendation-system/pull/112) đã merge. SHA phát hành là `89c2980b40a38726fa1f1c8e9642827083385dbe`. Mốc rollback GitHub V27 là `319a4c4b9e03e5cbb3a62f758eedcdf125dd34cd`. Bao xác minh digest và phiên bản V27 thật trên AWS trước khi dùng mốc rollback.
+- [GitHub Release v28.0.0](https://github.com/binkadev/student-job-recommendation-system/releases/tag/v28.0.0) trỏ về SHA hợp nhất. Dùng GHCR Backend và AI theo digest đã kiểm nhãn revision của SHA này. Frontend và trainer build từ cùng SHA. Chờ CI trên master và xác nhận artifact trước khi đưa sang staging.
 - Bao xác nhận URL TLS, Region/instance, cách truy cập được cấp phép, `LIVE_ROOT`, tên project Compose đang chạy, tệp env thực tế và override hiện hành. Dùng đúng Docker context đang phục vụ; tuyệt đối tránh tạo project khác rồi coi đó là môi trường đang chạy. Token, JWT, giấy tờ CV và tệp env phải nằm trong kênh riêng do Bao quản lý.
 - Repo có `docker-compose.yml` + `docker-compose.prod.yml`, nginx HTTP/TLS, cron backup và AI bundle refresh. Overlay prod dự kiến cho host 2 vCPU/8 GB RAM. Giới hạn thường trực tổng khoảng 6.125 GiB (PostgreSQL, Backend, AI, frontend), thêm trainer 1.5 GiB nếu chạy trùng. Không suy từ các giới hạn này ra tài nguyên AWS thực tế. Đo CPU/RAM, filesystem chứa Docker, dung lượng image cũ+mới, snapshot/dump, headroom, tiến trình trainer/cron. Dừng triển khai nếu thiếu chỗ để giữ cả rollback và các volume hiện hành.
 
@@ -107,3 +107,10 @@ psql -X -v expected_db="$POSTGRES_DB" -v apply_history=true -f demo-history.sql
 - Bảng bàn giao riêng của Bao cần ghi **URL chính thức**, tên tài khoản Guest/Student/Company/Admin (không ghi mật khẩu trên PR), ID CV, ID hai tin PRIMARY/FALLBACK, ID tin chờ duyệt có skill chưa hỗ trợ, ID tin pilot, ID đơn/candidate run, ID lịch phỏng vấn và URL drill-down. Lấy ID từ manifest/API AWS. Chưa dùng số ID local làm ID AWS.
 
 Xem [quy trình công bố từ vựng trong PR #112](https://github.com/binkadev/student-job-recommendation-system/blob/codex/v27-post-review/docs/datn/v28-skill-vocabulary-release.md) cho ca Claude/Gitleaks và đợt công bố tên tiếp theo.
+
+## Bổ sung cho release v28.0.0
+
+- [Manifest demo 07:00 ICT](https://github.com/binkadev/student-job-recommendation-system/releases/download/v28.0.0/manifest-0700.json) là kế hoạch giả lập, gồm 96 sinh viên, 80 CV tiếng Anh, 20 công ty, 176 tin và 324 lượt ứng tuyển. Chỉ đưa sự kiện đến hạn vào quy trình staging. Đối chiếu phần hiện có trên AWS và giữ nguyên dữ liệu ngoài namespace. Seeder lát cắt 26 tin đã bàn giao. Ánh xạ lịch sử cho toàn bộ đồ thị phải được chứng minh trên staging trước khi nhập AWS.
+- Áp dụng Flyway V28 đúng một lần trên bản restore staging. So checksum V1–V27, audit mới, dữ liệu trước/sau, quyền, múi giờ và bundle Global-IDF/index của đúng image phát hành. Giữ image và bundle V27 cùng PostgreSQL/uploads ở cùng mốc phục hồi.
+- Khi cần rollback sau Flyway, chỉ chạy V27 trên schema mới nếu staging đã chứng minh tương thích. Nếu chưa, phục hồi PostgreSQL, uploads và AI vào volume mới, chạy V27 cô lập và kiểm trước khi chuyển lưu lượng. Giữ dữ liệu V28 để đối chiếu.
+- AWS chờ quyền truy cập do người vận hành cấp, bản sao có bằng chứng restore và nghiệm thu staging. Việc merge và gắn tag chưa cấp quyền deploy hoặc ghi dữ liệu AWS.
