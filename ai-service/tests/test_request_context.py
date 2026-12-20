@@ -41,6 +41,9 @@ HEALTH_BODY = {
     "tfidfModelSource": main.runtime.tfidf_artifact.source_kind,
     "tfidfDocCount": main.runtime.tfidf_artifact.doc_count,
     "tfidfVocabSize": main.runtime.tfidf_artifact.vocab_size,
+    "bundleId": None,
+    "indexVersion": None,
+    "jobIndexCount": 0,
 }
 
 

@@ -6,7 +6,7 @@ import { api, ok, login, devAdmin, credentials, writeLocal } from '../helpers.mj
 const alias = 'moderationCompany';
 const evidence = { transitions: [] };
 let owner, admin, student, other, company;
-const payload = title => ({ title, description: 'Build Java services with a mentor. Synthetic local moderation fixture.', requirements: 'Java and Git basics.', benefits: 'Mentoring.', location: 'Hà Nội', jobType: 'INTERNSHIP', workingModel: 'HYBRID', deadline: '2099-12-31', status: 'DRAFT' });
+const payload = title => ({ title, description: 'Build Java services with a mentor. Synthetic local moderation fixture.', requirements: 'Java and Git basics.', benefits: 'Mentoring.', location: 'Hà Nội', jobType: 'INTERNSHIP', workingModel: 'HYBRID', deadline: '2099-12-31', skills: [{ skillName: 'java' }], status: 'DRAFT' });
 
 test.beforeAll(async () => {
   admin = await devAdmin();
@@ -56,8 +56,9 @@ async function fixture(key) {
   return job;
 }
 async function transition(job, role, token, target, expected = 200) {
-  const before = (await ok('GET', `/jobs/${job.id}`, owner)).status;
-  await check(role, token, 'PATCH', `/jobs/${job.id}/status`, { status: target }, expected, before, expected === 200 ? target : before);
+  const snapshot = await ok('GET', `/jobs/${job.id}`, owner);
+  const before = snapshot.status;
+  await check(role, token, 'PATCH', `/jobs/${job.id}/status`, { status: target, expectedModerationEventId: snapshot.moderation?.eventId }, expected, before, expected === 200 ? target : before);
   expect((await ok('GET', `/jobs/${job.id}`, owner)).status).toBe(expected === 200 ? target : before);
 }
 async function signIn(page) {
@@ -182,9 +183,11 @@ test('M04 competing Admin decisions serialize on the real PostgreSQL service', a
   const rounds = [];
   for (let round = 0; round < 3; round++) {
     await transition(job, 'COMPANY', owner, 'PENDING_APPROVAL');
-    const decisions = await Promise.all(['ACTIVE', 'REJECTED'].map(status => api('PATCH', `/jobs/${job.id}/status`, admin, { status })));
+    const snapshot = await ok('GET', `/jobs/${job.id}`, admin);
+    const decisions = await Promise.all(['ACTIVE', 'REJECTED'].map(status => api('PATCH', `/jobs/${job.id}/status`, admin,
+      { status, expectedModerationEventId: snapshot.moderation.eventId })));
     const statuses = decisions.map(r => r.status).sort();
-    expect(statuses).toEqual([200, 400]); rounds.push(statuses);
+    expect(statuses).toEqual([200, 409]); rounds.push(statuses);
     const current = await ok('GET', `/jobs/${job.id}`, owner);
     if (current.status === 'ACTIVE') await transition(job, 'COMPANY', owner, 'CLOSED');
     await transition(job, 'COMPANY', owner, 'DRAFT');

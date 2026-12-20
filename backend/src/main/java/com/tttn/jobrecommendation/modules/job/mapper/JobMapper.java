@@ -6,11 +6,16 @@ import com.tttn.jobrecommendation.modules.job.dto.response.JobSkillResponse;
 import com.tttn.jobrecommendation.modules.job.entity.Job;
 import com.tttn.jobrecommendation.modules.job.entity.JobSkill;
 import org.springframework.stereotype.Component;
+import com.tttn.jobrecommendation.infrastructure.ai.skill.SkillCatalogCanonicalizer;
+import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
 
 import java.util.List;
 
 @Component
+@RequiredArgsConstructor
 public class JobMapper {
+    private final SkillCatalogCanonicalizer canonicalizer;
 
     public JobResponse toJobResponse(Job job, List<JobSkill> jobSkills) {
         return JobResponse.builder()
@@ -75,6 +80,8 @@ public class JobMapper {
                 .skillId(jobSkill.getSkill().getId())
                 .skillName(jobSkill.getSkill().getName())
                 .normalizedName(jobSkill.getSkill().getNormalizedName())
+                .aiSupported(canonicalizer.supportsExtraction(StringUtils.hasText(jobSkill.getSkill().getNormalizedName())
+                        ? jobSkill.getSkill().getNormalizedName() : jobSkill.getSkill().getName()))
                 .category(jobSkill.getSkill().getCategory())
                 .importance(jobSkill.getImportance())
                 .minLevel(jobSkill.getMinLevel())

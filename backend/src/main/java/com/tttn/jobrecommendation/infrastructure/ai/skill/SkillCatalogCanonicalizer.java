@@ -64,6 +64,10 @@ public class SkillCatalogCanonicalizer {
         return aliasToCanonical.getOrDefault(normalized, normalized);
     }
 
+    public boolean supportsExtraction(String skill) {
+        return canonicalSkills.contains(canonicalize(skill));
+    }
+
     public Set<String> canonicalizeAll(Collection<String> skills) {
         Objects.requireNonNull(skills, "skills must not be null");
         Set<String> canonicalized = new LinkedHashSet<>();

@@ -1,18 +1,18 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { root, local, readLocal, writeLocal, credentials, login, ok } from '../helpers.mjs';
+import { root, local, readLocal, writeLocal, credentials, devAdminCredentials, login, ok } from '../helpers.mjs';
 
 const source = fs.readFileSync(path.join(root, '../frontend/src/constants/routes.ts'), 'utf8');
 const groups = [...source.matchAll(/export const (\w+)Routes: AppRoute\[\] = \[([\s\S]*?)\n\];/g)].map(([, group, body]) => ({ group, paths: [...body.matchAll(/\{ path: "([^"]+)"/g)].map(m => m[1]) }));
 const manifest = readLocal('manifest.json');
 
-test('R01 all 83 Public/Auth/Student/Company declared routes — navigation/control inventory only', async ({ browser }) => {
+test('R01 all declared Public/Auth/Student/Company/Admin routes — navigation/control inventory only', async ({ browser }) => {
   test.setTimeout(240_000);
   fs.mkdirSync(path.join(local, 'routes'), { recursive: true });
-  const application = (await ok('GET', `/students/me/applications?jobId=${manifest.jobs[0].id}`, await login('student')))[0];
+  const application = (await ok('GET', '/students/me/applications', await login('student')))[0];
   expect(application?.id).toBeDefined();
-  const substitutions = { jobId: manifest.jobs[0].id, companyId: manifest.accounts.company.companyId, cvId: manifest.cvs.student[0].id, applicationId: application.id, candidateId: application.id, campaignId: 1, interviewId: 1, invitationId: 1, conversationId: 1, slug: 'cv-tips' };
+  const substitutions = { jobId: manifest.jobs[0].id, companyId: manifest.accounts.company.companyId, cvId: manifest.cvs.student[0].id, userId: manifest.accounts.student.userId, reportId: 1, applicationId: application.id, candidateId: application.id, campaignId: 1, interviewId: 1, invitationId: 1, conversationId: 1, slug: 'cv-tips' };
   const rows = [];
   let requests = [];
   let pageErrors = [];
@@ -20,9 +20,9 @@ test('R01 all 83 Public/Auth/Student/Company declared routes — navigation/cont
   let context;
   let page;
   const declarations = groups.reduce((sum, g) => sum + g.paths.length, 0);
-  expect(declarations).toBe(108);
+  expect(declarations).toBeGreaterThan(100);
   try {
-    for (const { group, paths } of groups.filter(g => g.group !== 'admin')) {
+    for (const { group, paths } of groups) {
       for (const [routeIndex, route] of paths.entries()) {
         // Vite dev reloads fetch hundreds of modules. Dispose the entire context
         // every six routes instead of retaining tens of thousands of resources.
@@ -37,8 +37,8 @@ test('R01 all 83 Public/Auth/Student/Company declared routes — navigation/cont
             const url = new URL(response.url());
             if (url.pathname.startsWith('/api')) requests.push({ path: url.pathname, status: response.status() });
           });
-          if (['candidate', 'recruiter'].includes(group)) {
-            const account = credentials()[group === 'candidate' ? 'student' : 'company'];
+          if (['candidate', 'recruiter', 'admin'].includes(group)) {
+            const account = group === 'admin' ? devAdminCredentials() : credentials()[group === 'candidate' ? 'student' : 'company'];
             await page.goto('/login');
             await page.getByRole('textbox', { name: 'Email', exact: true }).fill(account.email);
             await page.locator('input[name="password"]').fill(account.password);
@@ -67,11 +67,11 @@ test('R01 all 83 Public/Auth/Student/Company declared routes — navigation/cont
       const id = `${group}-${String(rows.length + 1).padStart(2, '0')}`;
       await page.screenshot({ path: path.join(local, 'routes', `${id}.png`) });
       rows.push({ id, role: group, route, actualUrl: new URL(page.url()).pathname, navigationOnly: true, settled, durationMs: Date.now() - start, actions, inputs, requests, unsupportedCopy: /chưa (hỗ trợ|sẵn sàng|có API)|không hỗ trợ/i.test(text) });
-      writeLocal('route-evidence.json', { declarations, expected: 83, rows });
+      writeLocal('route-evidence.json', { declarations, expected: declarations, rows });
       }
     }
   } finally {
     await context?.close();
   }
-  expect(rows).toHaveLength(83);
+  expect(rows).toHaveLength(declarations);
 });

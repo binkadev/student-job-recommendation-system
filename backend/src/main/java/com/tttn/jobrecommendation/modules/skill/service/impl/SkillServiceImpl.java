@@ -4,6 +4,8 @@ import com.tttn.jobrecommendation.common.exception.AppException;
 import com.tttn.jobrecommendation.common.exception.ErrorCode;
 import com.tttn.jobrecommendation.common.exception.ResourceNotFoundException;
 import com.tttn.jobrecommendation.common.response.PageResponse;
+import com.tttn.jobrecommendation.infrastructure.ai.skill.SkillCatalogCanonicalizer;
+import com.tttn.jobrecommendation.modules.job.repository.JobSkillRepository;
 import com.tttn.jobrecommendation.modules.skill.dto.request.SkillFilterRequest;
 import com.tttn.jobrecommendation.modules.skill.dto.request.SkillRequest;
 import com.tttn.jobrecommendation.modules.skill.dto.response.SkillResponse;
@@ -32,6 +34,8 @@ public class SkillServiceImpl implements SkillService {
 
     private final SkillRepository skillRepository;
     private final SkillMapper skillMapper;
+    private final JobSkillRepository jobSkillRepository;
+    private final SkillCatalogCanonicalizer canonicalizer;
 
     @Override
     @Transactional(readOnly = true)
@@ -68,25 +72,24 @@ public class SkillServiceImpl implements SkillService {
     @Transactional
     public SkillResponse createSkill(SkillRequest request) {
         String normalizedName = normalize(request.getName());
-        if (skillRepository.existsByNormalizedName(normalizedName)) {
+        if (skillRepository.insertManagedSkill(request.getName().trim(), normalizedName,
+                trimToNull(request.getCategory()), trimToNull(request.getDescription())) == 0) {
             throw new AppException(ErrorCode.BAD_REQUEST, "Skill already exists");
         }
-
-        Skill skill = Skill.builder()
-                .name(request.getName().trim())
-                .normalizedName(normalizedName)
-                .category(trimToNull(request.getCategory()))
-                .description(trimToNull(request.getDescription()))
-                .build();
-
-        return skillMapper.toSkillResponse(skillRepository.save(skill));
+        return skillMapper.toSkillResponse(skillRepository.findByNormalizedName(normalizedName).orElseThrow());
     }
 
     @Override
     @Transactional
     public SkillResponse updateSkill(Long id, SkillRequest request) {
-        Skill skill = getSkillById(id);
+        Skill skill = skillRepository.lockByIds(List.of(id)).stream().findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Skill not found"));
         String normalizedName = normalize(request.getName());
+        String currentName = StringUtils.hasText(skill.getNormalizedName()) ? skill.getNormalizedName() : skill.getName();
+        if (!canonicalizer.canonicalize(currentName).equals(canonicalizer.canonicalize(normalizedName))
+                && jobSkillRepository.existsBySkillId(id)) {
+            throw new AppException(ErrorCode.RECRUITMENT_STATE_CONFLICT, "A skill used by a job cannot change canonical identity");
+        }
         skillRepository.findByNormalizedName(normalizedName)
                 .filter(existingSkill -> !existingSkill.getId().equals(id))
                 .ifPresent(existingSkill -> {

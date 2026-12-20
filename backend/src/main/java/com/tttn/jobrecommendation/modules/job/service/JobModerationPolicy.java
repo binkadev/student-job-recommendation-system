@@ -46,7 +46,7 @@ public class JobModerationPolicy {
         }
     }
 
-    private void assertRoleAndTarget(UserRole role, JobStatus target) {
+    void assertRoleAndTarget(UserRole role, JobStatus target) {
         if ((role != UserRole.ADMIN && role != UserRole.COMPANY)
                 || (role == UserRole.COMPANY && ADMIN_TARGETS.contains(target))) {
             throw new AppException(ErrorCode.ACCESS_DENIED, "Only an administrator can approve, reject or expire a job");

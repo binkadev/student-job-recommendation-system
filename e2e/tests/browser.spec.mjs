@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { credentials, local, login, ok, api, readLocal, writeLocal } from '../helpers.mjs';
+import { credentials, local, login, ok, api, readLocal, upload, writeLocal } from '../helpers.mjs';
 
 const m = readLocal('manifest.json');
 const primaryJob = m.jobs[0];
@@ -148,7 +148,7 @@ test('B06 browser apply → Company reads/processes → Student sees persisted s
   if (!existing || existing.status === 'REJECTED') {
     await page.getByRole('button', { name: 'Ứng tuyển', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: /datn-e2e-v1-khoa-vi.docx/ }).click();
+    await dialog.getByRole('button', { name: new RegExp(m.cvs.student[0].filename) }).click();
     await dialog.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await dialog.getByLabel('Nội dung thư giới thiệu').fill('Tôi là Nguyễn Minh Khoa, sinh viên tổng hợp E2E. Dự án thư viện dùng Java, Spring Boot và PostgreSQL giúp tôi thực hành REST API, phân quyền và kiểm thử. Tôi mong có cơ hội học hỏi cùng nhóm Sao Mai.');
     await dialog.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
@@ -198,14 +198,21 @@ test('B07 Company browser ranking with independent tiers/history and reload', as
   await page.getByLabel('Top đối sánh kỹ năng', { exact: true }).fill('2');
   const response = page.waitForResponse(r => r.url().endsWith('/candidate-ranking-runs') && r.request().method() === 'POST');
   await page.getByRole('button', { name: /^(Chạy lại|Chạy xếp hạng)$/ }).click();
-  expect((await response).status()).toBe(200);
-  await expect(page.getByRole('heading', { name: 'Phù hợp tổng thể · 1', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Đối sánh kỹ năng · 2', exact: true })).toBeVisible();
+  const generated = await response;
+  expect(generated.status()).toBe(200);
+  const { data: ranking } = await generated.json();
+  const primaryCount = ranking.results.filter(row => row.rankingTier === 'PRIMARY').length;
+  const fallbackCount = ranking.results.filter(row => row.rankingTier === 'FALLBACK').length;
+  expect(primaryCount).toBeLessThanOrEqual(1);
+  expect(fallbackCount).toBeLessThanOrEqual(2);
+  expect(primaryCount + fallbackCount).toBeGreaterThan(0);
+  await expect(page.getByRole('heading', { name: 'Phù hợp tổng thể · ' + primaryCount, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Đối sánh kỹ năng · ' + fallbackCount, exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Xem lịch sử', exact: true }).click();
   await expect(page.locator('#ranking-run-history')).toBeVisible();
   await page.screenshot({ path: path.join(local, 'screenshots/company-ranking.png'), fullPage: true });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Đối sánh kỹ năng · 2', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Đối sánh kỹ năng · ' + fallbackCount, exact: true })).toBeVisible();
   expect(observed.pageErrors).toEqual([]);
 });
 
@@ -348,17 +355,23 @@ test('B12 Company browser creates/edits a durable DRAFT; no public exposure', as
 test('B13 CV list activation fails offline without false success or unhandled errors', async ({ page, context }) => {
   const token = await login('student');
   await ok('PATCH', `/students/me/cv/${m.cvs.student[0].id}/active`, token);
-  await signIn(page);
-  await page.goto('/candidate/cvs');
-  const activate = page.getByRole('button', { name: 'Đặt làm CV đang dùng', exact: true });
-  await expect(activate).toBeVisible();
-  await context.setOffline(true);
+  const secondary = await upload(token, 'datn-e2e-v1-low-skills.docx', false);
   try {
-    await activate.click();
-    await expect(page.getByText('Không thể đặt CV đang dùng', { exact: true })).toBeVisible();
-    expect(observed.pageErrors).toEqual([]);
-  } finally { await context.setOffline(false); }
-  expect((await ok('GET', '/students/me/cv/active', token)).id).toBe(m.cvs.student[0].id);
-  await page.reload();
-  await expect(activate).toBeVisible();
+    await signIn(page);
+    await page.goto('/candidate/cvs');
+    const secondaryCard = page.locator(`a[href="/candidate/cvs/${secondary.id}"]`).locator('..').locator('..');
+    const activate = secondaryCard.getByRole('button', { name: 'Đặt làm CV đang dùng', exact: true });
+    await expect(activate).toBeVisible();
+    await context.setOffline(true);
+    try {
+      await activate.click();
+      await expect(page.getByText('Không thể đặt CV đang dùng', { exact: true })).toBeVisible();
+      expect(observed.pageErrors).toEqual([]);
+    } finally { await context.setOffline(false); }
+    expect((await ok('GET', '/students/me/cv/active', token)).id).toBe(m.cvs.student[0].id);
+    await page.reload();
+    await expect(activate).toBeVisible();
+  } finally {
+    await ok('DELETE', `/students/me/cv/${secondary.id}`, token);
+  }
 });

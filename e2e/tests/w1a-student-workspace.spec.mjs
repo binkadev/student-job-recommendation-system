@@ -28,7 +28,7 @@ test('W1-A real-browser verification: Saved Searches route/CRUD/Apply Filter + C
   try {
     // 1. Saved Searches navigation, CRUD, and Apply Filter
     await page.goto('/candidate/jobs');
-    await expect(page.getByRole('heading', { level: 1, name: 'Tìm việc' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tìm kiếm việc làm phù hợp' })).toBeVisible();
     await expect(page.getByLabel('Điều hướng Ứng viên').getByRole('link', { name: 'Tìm kiếm đã lưu' })).toBeVisible();
 
     await page.locator('#main-content').getByRole('link', { name: 'Tìm kiếm đã lưu' }).click();
@@ -70,11 +70,11 @@ test('W1-A real-browser verification: Saved Searches route/CRUD/Apply Filter + C
     await expect(page.getByRole('heading', { name: 'W1A Browser Verify Updated', exact: true })).toHaveCount(0);
 
     // 2. CV V2 Analysis metadata on /candidate/cvs/:cvId/analysis
-    const readyCvId = manifest.cvs.student[0].id;
+    const { id: readyCvId, filename } = manifest.cvs.student[0];
     await page.goto(`/candidate/cvs/${readyCvId}/analysis`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Phân tích CV' })).toBeVisible();
-    await expect(page.getByText('bilingual-nlp-v2-skills-v1')).toBeVisible();
-    await expect(page.getByText(/Tiếng Anh \(en\)|Tiếng Việt \(vi\)/)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: filename, exact: true })).toBeVisible();
+    await expect(page.getByText('english-spacy-v2-skills-v1')).toBeVisible();
+    await expect(page.getByText(/Tiếng Anh \(en\)/)).toBeVisible();
     await expect(page.getByText(/%\s*\(0\.\d{4}\)|100\.0%\s*\(1\.0000\)/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Cảnh báo phân tích' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Nội dung CV đã xử lý, cuộn để đọc' })).toBeVisible();
@@ -82,14 +82,14 @@ test('W1-A real-browser verification: Saved Searches route/CRUD/Apply Filter + C
     // 3. Deterministic CV Review on /candidate/cvs/:cvId/review
     await page.getByRole('link', { name: 'Đánh giá CV' }).click();
     await expect(page).toHaveURL(`/candidate/cvs/${readyCvId}/review`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Đánh giá CV' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Tổng hợp sẵn sàng V3' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Trạng thái sẵn sàng cho gợi ý việc làm V3' })).toBeVisible();
     await expect(page.getByText('Đủ điều kiện (Sẵn sàng)')).toBeVisible();
-    await expect(page.getByText('bilingual-nlp-v2-skills-v1 (Khớp chuẩn V3)')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Định tuyến chiến lược đối sánh ngôn ngữ V3' })).toBeVisible();
+    await expect(page.getByText('english-spacy-v2-skills-v1 (Khớp chuẩn V3)')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Định tuyến chiến lược đối sánh V3' })).toBeVisible();
     await expect(page.getByText('PRIMARY — SAME_LANGUAGE_HYBRID (50% văn bản TF-IDF + 50% kỹ năng)')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Thống kê dữ liệu trích xuất thực tế' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Nhận xét & Hướng dẫn cải thiện minh bạch' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Thống kê dữ liệu trích xuất' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nhận xét & Hướng dẫn cải thiện' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Nội dung CV đã xử lý, cuộn để đọc' })).toHaveCount(0);
   } finally {
     const afterSearches = await ok('GET', '/students/me/saved-searches', token);

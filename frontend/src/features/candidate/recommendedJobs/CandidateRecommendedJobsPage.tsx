@@ -264,16 +264,6 @@ export function CandidateRecommendedJobsPage() {
                   Quản lý CV
                 </Button>
               </Link>
-              <Button
-                size="sm"
-                loading={generating}
-                disabled={generateDisabled}
-                onClick={() => void refreshRecommendations()}
-                icon={<RefreshCw size={14} aria-hidden="true" />}
-                className="bg-[#D5F36A] font-bold text-[#0C111C] hover:bg-[#c8e85d]"
-              >
-                Cập nhật gợi ý
-              </Button>
             </div>
           </div>
         </section>

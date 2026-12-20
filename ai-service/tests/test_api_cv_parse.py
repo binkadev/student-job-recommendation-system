@@ -70,6 +70,8 @@ def test_health_and_openapi_expose_only_unified_internal_routes() -> None:
         "/internal/cv/parse",
         "/internal/jobs/preprocess",
         "/internal/recommendations",
+        "/internal/recommendations/indexed",
+        "/internal/job-index/manifest",
         "/internal/candidate-rankings",
     }
     assert "401" in paths["/internal/cv/parse"]["post"]["responses"]

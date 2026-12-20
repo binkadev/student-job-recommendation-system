@@ -23,6 +23,7 @@ import com.tttn.jobrecommendation.modules.job.entity.Job;
 import com.tttn.jobrecommendation.modules.job.entity.JobSkill;
 import com.tttn.jobrecommendation.modules.job.mapper.JobMapper;
 import com.tttn.jobrecommendation.modules.job.repository.JobRepository;
+import com.tttn.jobrecommendation.modules.job.repository.JobModerationAuditRepository;
 import com.tttn.jobrecommendation.modules.job.repository.JobSkillRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
@@ -53,15 +55,16 @@ public class JobServiceImpl implements JobService {
     private final JobMapper jobMapper;
     private final JobPersistenceService jobPersistenceService;
     private final AiServiceClient aiServiceClient;
+    private final JobModerationAuditRepository moderationAudit;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<JobResponse> getJobs(JobFilterRequest request, Long userId, UserRole role) {
         return getJobsPage(request, userId, role, false);
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<JobResponse> getMyJobs(JobFilterRequest request, Long userId) {
         return getJobsPage(request, userId, UserRole.COMPANY, true);
     }
@@ -78,12 +81,16 @@ public class JobServiceImpl implements JobService {
         Company currentCompany = role == UserRole.COMPANY ? getCompanyByUserId(userId) : null;
         Page<Job> page = jobRepository.findAll(buildJobSpecification(request, role, currentCompany, ownCompanyOnly), pageable);
         Map<Long, List<JobSkill>> skillsByJobId = getSkillsByJobId(page.getContent());
-        List<JobResponse> items = page.getContent().stream()
-                .map(job -> jobMapper.toJobResponse(
-                        job,
-                        skillsByJobId.getOrDefault(job.getId(), List.of())
-                ))
-                .toList();
+        List<Long> managedIds = page.getContent().stream()
+                .filter(job -> role == UserRole.ADMIN || (currentCompany != null && currentCompany.getId().equals(job.getCompany().getId())))
+                .map(Job::getId).toList();
+        var decisions = moderationAudit.latestForJobs(managedIds);
+        var managed = java.util.Set.copyOf(managedIds);
+        List<JobResponse> items = page.getContent().stream().map(job -> {
+            JobResponse response = jobMapper.toJobResponse(job, skillsByJobId.getOrDefault(job.getId(), List.of()));
+            return managed.contains(job.getId()) ? response.toBuilder().moderationEventId(
+                    decisions.getOrDefault(job.getId(), JobModerationAuditRepository.Decision.LEGACY).eventId()).build() : response;
+        }).toList();
 
         return new PageResponse<>(
                 items,
@@ -95,11 +102,13 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public JobDetailResponse getJob(Long id, Long userId, UserRole role) {
         Job job = getJobById(id);
         assertCanView(job, userId, role);
-        return jobMapper.toJobDetailResponse(job, getJobSkills(job));
+        JobDetailResponse response = jobMapper.toJobDetailResponse(job, getJobSkills(job));
+        return role == UserRole.ADMIN || (role == UserRole.COMPANY && isOwnJob(job, userId))
+                ? response.toBuilder().moderation(moderationAudit.latest(job.getId())).build() : response;
     }
 
     @Override

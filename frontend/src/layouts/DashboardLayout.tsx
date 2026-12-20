@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
-import { Building2, ShieldCheck, UserRound } from "lucide-react";
+import { Building2, UserRound } from "lucide-react";
 import { RouteContent } from "../app/router/RouteContent";
 import { useNovaLayoutMotion } from "../components/animations/useNovaLayoutMotion";
 import { DashboardHeader } from "../components/layout/DashboardHeader";
@@ -13,6 +13,7 @@ interface DashboardLayoutProps {
   title: string;
   menu: MenuItem[];
   extra?: ReactNode;
+  headerIdentity?: ReactNode;
   variant?: "candidate" | "recruiter" | "admin";
 }
 
@@ -31,25 +32,18 @@ const roleCopy = {
     icon: <Building2 size={20} aria-hidden="true" />,
     iconBg: "bg-[#0C111C] text-[#42B6A3]",
   },
-  admin: {
-    eyebrow: "Không gian quản trị",
-    title: "Giám sát người dùng, công ty và tin tuyển dụng",
-    description: "Kiểm soát dữ liệu hệ thống, duyệt nội dung và theo dõi các chỉ số vận hành quan trọng.",
-    icon: <ShieldCheck size={20} aria-hidden="true" />,
-    iconBg: "bg-[#0C111C] text-[#FF7956]",
-  },
 };
 
-export function DashboardLayout({ title, menu, extra, variant = "candidate" }: DashboardLayoutProps) {
+export function DashboardLayout({ title, menu, extra, headerIdentity, variant = "candidate" }: DashboardLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { pathname } = useLocation();
   const contentRef = useRef<HTMLDivElement>(null);
-  const copy = roleCopy[variant];
+  const copy = variant === "admin" ? null : roleCopy[variant];
 
   useNovaLayoutMotion(contentRef, pathname);
 
   return (
-    <div className="nova-app neo-app nova-shell min-h-screen bg-[#F7F8F6] text-[#0C111C]">
+    <div className={`nova-app neo-app nova-shell min-h-screen bg-[#F7F8F6] text-[#0C111C]${variant === "admin" ? " admin-shell" : ""}`}>
       <a href="#main-content" className="skip-link">Đến nội dung chính</a>
       <MobileSidebar
         neoAppearance
@@ -63,8 +57,8 @@ export function DashboardLayout({ title, menu, extra, variant = "candidate" }: D
         <Sidebar title={title} items={menu} variant={variant} />
       </div>
       <div className="min-w-0 lg:pl-72">
-        <DashboardHeader titleAsHeading={variant === "admin"} title={title} extra={extra} onOpenSidebar={() => setSidebarOpen(true)} />
-        <section aria-label="Không gian làm việc" className="neo-workspace border-b border-[#E2E8EE] bg-white">
+        <DashboardHeader titleAsHeading={false} title={title} extra={extra} identity={headerIdentity} onOpenSidebar={() => setSidebarOpen(true)} />
+        {copy && <section aria-label="Không gian làm việc" className="neo-workspace border-b border-[#E2E8EE] bg-white">
           <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
             <div className="flex items-start gap-3.5">
               <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm ${copy.iconBg}`}>
@@ -76,7 +70,7 @@ export function DashboardLayout({ title, menu, extra, variant = "candidate" }: D
               </div>
             </div>
           </div>
-        </section>
+        </section>}
         <div ref={contentRef}>
           <RouteContent />
         </div>

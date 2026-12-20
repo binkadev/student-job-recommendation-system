@@ -32,7 +32,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -191,22 +190,25 @@ public class DataSeeder implements ApplicationRunner {
 
         for (JobSeed seed : jobSeeds) {
             Job job = jobRepository.findFirstByCompanyIdAndTitleOrderByIdAsc(company.getId(), seed.title())
-                    .orElseGet(() -> jobRepository.save(Job.builder()
-                            .company(company)
-                            .title(seed.title())
-                            .description(seed.title() + " role for IT students to work on real software projects with mentor support.")
-                            .requirements("Required skills: " + String.join(", ", seed.skillNames()))
-                            .benefits("Mentorship, code review, internship allowance, and real project experience.")
-                            .location(DEMO_LOCATION)
-                            .jobType(JobType.INTERNSHIP)
-                            .workingModel(seed.workingModel())
-                            .status(JobStatus.ACTIVE)
-                            .salaryMin(BigDecimal.valueOf(2_000_000))
-                            .salaryMax(BigDecimal.valueOf(5_000_000))
-                            .currency("VND")
-                            .deadline(LocalDate.now().plusMonths(3))
-                            .publishedAt(LocalDateTime.now())
-                            .build()));
+                    .orElseGet(() -> {
+                        Job created = jobRepository.saveAndFlush(Job.builder()
+                                .company(company)
+                                .title(seed.title())
+                                .description(seed.title() + " role for IT students to work on real software projects with mentor support.")
+                                .requirements("Required skills: " + String.join(", ", seed.skillNames()))
+                                .benefits("Mentorship, code review, internship allowance, and real project experience.")
+                                .location(DEMO_LOCATION)
+                                .jobType(JobType.INTERNSHIP)
+                                .workingModel(seed.workingModel())
+                                .status(JobStatus.ACTIVE)
+                                .salaryMin(BigDecimal.valueOf(2_000_000))
+                                .salaryMax(BigDecimal.valueOf(5_000_000))
+                                .currency("VND")
+                                .deadline(LocalDate.now().plusMonths(3))
+                                .build());
+                        created.setPublishedAt(created.getCreatedAt());
+                        return created;
+                    });
 
             ensureJobSkills(job, seed.skillNames(), skills);
         }

@@ -12,8 +12,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Getter
-@Builder
+@Builder(toBuilder = true)
 public class JobDetailResponse {
+
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private com.tttn.jobrecommendation.modules.job.repository.JobModerationAuditRepository.Decision moderation;
 
     private Long id;
     private Long companyId;

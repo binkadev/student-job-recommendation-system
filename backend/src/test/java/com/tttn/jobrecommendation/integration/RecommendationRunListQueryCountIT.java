@@ -92,7 +92,8 @@ class RecommendationRunListQueryCountIT extends AbstractPostgresIntegrationTest 
                     twentyRunStudent,
                     index % 2 == 0 ? twentyRunCv : null,
                     RecommendationSourceType.values()[(index - 1) % RecommendationSourceType.values().length],
-                    RecommendationRunStatus.values()[(index - 1) % RecommendationRunStatus.values().length],
+                    index == MANY_RUN_COUNT ? RecommendationRunStatus.PROCESSING
+                            : index % 3 == 0 ? RecommendationRunStatus.FAILED : RecommendationRunStatus.SUCCESS,
                     firstCreatedAt.plusMinutes(index),
                     (index - 1) % 4,
                     jobs

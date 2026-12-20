@@ -11,4 +11,7 @@ public class UpdateJobStatusRequest {
 
     @NotNull
     private JobStatus status;
+
+    @jakarta.validation.constraints.PositiveOrZero
+    private Long expectedModerationEventId;
 }

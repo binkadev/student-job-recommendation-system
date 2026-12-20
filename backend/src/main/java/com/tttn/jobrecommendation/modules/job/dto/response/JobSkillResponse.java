@@ -13,6 +13,7 @@ public class JobSkillResponse {
     private Long skillId;
     private String skillName;
     private String normalizedName;
+    private boolean aiSupported;
     private String category;
     private SkillImportance importance;
     private SkillLevel minLevel;

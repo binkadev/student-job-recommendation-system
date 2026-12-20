@@ -118,7 +118,8 @@ class JobServicePreprocessHookTest {
                 mock(CompanyRepository.class),
                 mock(JobMapper.class),
                 persistence,
-                aiClient
+                aiClient,
+                mock(com.tttn.jobrecommendation.modules.job.repository.JobModerationAuditRepository.class)
         );
     }
 }

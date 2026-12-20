@@ -69,6 +69,10 @@ class JobModerationApiIT extends AbstractPostgresWebIntegrationTest {
                 for (JobStatus from : JobStatus.values()) {
                     for (JobStatus to : JobStatus.values()) {
                         Job job = createJob(company, "Transition matrix", from);
+                        if (from == JobStatus.DRAFT && to == JobStatus.PENDING_APPROVAL && companyStatus == CompanyStatus.VERIFIED) {
+                            jdbcTemplate.update("insert into skills(name,normalized_name) values ('java','java') on conflict do nothing");
+                            jdbcTemplate.update("insert into job_skills(job_id,skill_id,importance) select ?, id, 'REQUIRED' from skills where normalized_name='java'", job.getId());
+                        }
                         int expected = expectedTransition(actor.getRole(), companyStatus, from, to);
                         mockMvc.perform(patch("/api/jobs/{id}/status", job.getId()).header("Authorization", bearerToken(actor))
                                         .contentType("application/json").content(objectMapper.writeValueAsString(Map.of("status", to))))
@@ -114,7 +118,8 @@ class JobModerationApiIT extends AbstractPostgresWebIntegrationTest {
                             : actor.getRole() == UserRole.COMPANY && Set.of(JobStatus.ACTIVE, JobStatus.REJECTED, JobStatus.EXPIRED).contains(target) ? 403 : 400;
                     var response = mockMvc.perform(post("/api/jobs").header("Authorization", bearerToken(actor)).contentType("application/json")
                                     .content(objectMapper.writeValueAsString(Map.of("title", "Creation policy", "description", "Synthetic creation test",
-                                            "jobType", "INTERNSHIP", "workingModel", "HYBRID", "companyId", company.getId(), "status", target))))
+                                            "jobType", "INTERNSHIP", "workingModel", "HYBRID", "companyId", company.getId(), "status", target,
+                                            "skills", List.of(Map.of("skillName", "java"))))))
                             .andExpect(status().is(expected));
                     if (expected == 200) response.andExpect(jsonPath("$.data.companyId").value(company.getId()))
                             .andExpect(jsonPath("$.data.status").value(target.name()));

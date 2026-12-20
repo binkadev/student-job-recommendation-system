@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageContainer } from "../../components/common/PageContainer";
 import { PageHeader } from "../../components/common/PageHeader";
-import { AuroraHero } from "../../components/common/AuroraHero";
 import { SectionHeader } from "../../components/common/SectionHeader";
 import { EmptyState } from "../../components/feedback/EmptyState";
 import { ErrorState } from "../../components/feedback/ErrorState";
@@ -112,11 +111,6 @@ function AnalyticsPage() {
   return (
     <PageContainer>
       <PageHeader title="Thống kê hệ thống" description="Theo dõi tình hình hoạt động của hệ thống." />
-      <AuroraHero
-        eyebrow="PHÂN TÍCH HỆ THỐNG"
-        title="Bức tranh vận hành & Tăng trưởng dữ liệu"
-        description="Theo dõi phân bổ trạng thái việc làm, quy mô người dùng và xu hướng đăng tuyển toàn hệ thống."
-      />
       {analyticsQuery.error ? <div className="mb-5"><ErrorState message={analyticsQuery.error} /></div> : null}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

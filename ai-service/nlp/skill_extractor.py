@@ -41,6 +41,9 @@ _CONVENTIONAL_SHORT_ALIASES = {
     "ice": ("ICE",),
     "lin": ("LIN",),
     "pal": ("PAL",),
+    # Resolve bare Claude in skill fields, but require a product name in prose.
+    # The qualified aliases still use normal case-insensitive matching.
+    "claude": (),
 }
 
 

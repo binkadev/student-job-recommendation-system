@@ -55,7 +55,12 @@ test.beforeAll(async () => {
   }
   writeLocal('credentials.json', accounts); student = await login(aliases[0]); otherStudent = await login(aliases[1]);
   const cv = await upload(student, 'datn-e2e-v1-frontend-en.docx', true);
-  job = await ok('POST', '/jobs', owner, { title: `Saved candidates [${runId}]`, description: 'Synthetic recruiter candidate management journey. React TypeScript Git with mentor.', requirements: 'React Git SQL', location: 'Hà Nội', jobType: 'INTERNSHIP', workingModel: 'HYBRID', deadline: '2099-12-31', status: 'DRAFT', skills: [] });
+  const analysis = await ok('GET', '/students/me/cv/' + cv.id + '/analysis', student);
+  if (analysis.status !== 'READY') await ok('POST', '/students/me/cv/' + cv.id + '/reanalyze', student);
+  const catalog = await ok('GET', '/skills?size=100', owner);
+  const react = catalog.items.find(skill => skill.name === 'React');
+  expect(react).toBeTruthy();
+  job = await ok('POST', '/jobs', owner, { title: `Saved candidates [${runId}]`, description: 'Synthetic recruiter candidate management journey. React TypeScript Git with mentor.', requirements: 'React Git SQL', location: 'Hà Nội', jobType: 'INTERNSHIP', workingModel: 'HYBRID', deadline: '2099-12-31', status: 'DRAFT', skills: [{ skillId: react.id }] });
   await ok('PATCH', `/jobs/${job.id}/status`, owner, { status: 'PENDING_APPROVAL' });
   job = await ok('PATCH', `/jobs/${job.id}/status`, admin, { status: 'ACTIVE' });
   applications.push(await ok('POST', `/jobs/${job.id}/apply`, student, { cvFileId: cv.id, coverLetter: `Saved candidate journey ${runId}` }));

@@ -39,6 +39,16 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
 
     long countByCompanyIdAndStatus(Long companyId, JobStatus status);
 
+    @Query(value = """
+            select exists(select 1 from jobs
+                where company_id = :companyId and id <> :jobId
+                  and status in ('ACTIVE','PENDING_APPROVAL')
+                  and lower(regexp_replace(btrim(title), '[[:space:]]+', ' ', 'g'))
+                    = lower(regexp_replace(btrim(:title), '[[:space:]]+', ' ', 'g')))
+            """, nativeQuery = true)
+    boolean hasSimilarPendingOrActiveJob(@Param("companyId") Long companyId, @Param("jobId") Long jobId,
+                                         @Param("title") String title);
+
     List<Job> findByCompanyIdAndStatusOrderByPublishedAtDescIdDesc(Long companyId, JobStatus status);
 
     @EntityGraph(attributePaths = {"company"})
