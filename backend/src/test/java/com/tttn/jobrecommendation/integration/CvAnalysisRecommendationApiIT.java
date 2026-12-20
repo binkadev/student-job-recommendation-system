@@ -1020,13 +1020,35 @@ class CvAnalysisRecommendationApiIT extends AbstractPostgresWebIntegrationTest {
                 JobStatus.ACTIVE
         );
 
-        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch aiRequestReceived = new CountDownLatch(1);
+        CountDownLatch releaseAiResponse = new CountDownLatch(1);
+        RECOMMEND_HANDLER.set(exchange -> {
+            aiRequestReceived.countDown();
+            if (!releaseAiResponse.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Test did not release AI response");
+            }
+            respondWithDeterministicRecommendations(exchange);
+        });
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
         try {
             CompletableFuture<MvcResult> first = generateAsync(owner, cvFile, executor);
-            CompletableFuture<MvcResult> second = generateAsync(owner, cvFile, executor);
+            assertThat(aiRequestReceived.await(5, TimeUnit.SECONDS)).isTrue();
+
+            mockMvc.perform(post("/api/students/me/recommendations/generate")
+                            .header(HttpHeaders.AUTHORIZATION, bearerToken(owner.getUser()))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"cvId\":" + cvFile.getId() + "}"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.errorCode").value("RECOMMENDATION_ALREADY_PROCESSING"));
+            assertThat(recommendationRunRepository.findAll()).hasSize(1);
+
+            releaseAiResponse.countDown();
             assertThat(first.get(10, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(200);
-            assertThat(second.get(10, TimeUnit.SECONDS).getResponse().getStatus()).isEqualTo(200);
+            assertThat(generateAsync(owner, cvFile, executor).get(10, TimeUnit.SECONDS)
+                    .getResponse().getStatus()).isEqualTo(200);
         } finally {
+            releaseAiResponse.countDown();
             executor.shutdownNow();
         }
         List<RecommendationRun> runs = recommendationRunRepository.findAll();

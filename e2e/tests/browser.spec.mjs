@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { credentials, local, login, ok, api, readLocal, writeLocal } from '../helpers.mjs';
+import { credentials, local, login, ok, api, readLocal, upload, writeLocal } from '../helpers.mjs';
 
 const m = readLocal('manifest.json');
 const primaryJob = m.jobs[0];
@@ -355,17 +355,23 @@ test('B12 Company browser creates/edits a durable DRAFT; no public exposure', as
 test('B13 CV list activation fails offline without false success or unhandled errors', async ({ page, context }) => {
   const token = await login('student');
   await ok('PATCH', `/students/me/cv/${m.cvs.student[0].id}/active`, token);
-  await signIn(page);
-  await page.goto('/candidate/cvs');
-  const activate = page.getByRole('button', { name: 'Đặt làm CV đang dùng', exact: true });
-  await expect(activate).toBeVisible();
-  await context.setOffline(true);
+  const secondary = await upload(token, 'datn-e2e-v1-low-skills.docx', false);
   try {
-    await activate.click();
-    await expect(page.getByText('Không thể đặt CV đang dùng', { exact: true })).toBeVisible();
-    expect(observed.pageErrors).toEqual([]);
-  } finally { await context.setOffline(false); }
-  expect((await ok('GET', '/students/me/cv/active', token)).id).toBe(m.cvs.student[0].id);
-  await page.reload();
-  await expect(activate).toBeVisible();
+    await signIn(page);
+    await page.goto('/candidate/cvs');
+    const secondaryCard = page.locator(`a[href="/candidate/cvs/${secondary.id}"]`).locator('..').locator('..');
+    const activate = secondaryCard.getByRole('button', { name: 'Đặt làm CV đang dùng', exact: true });
+    await expect(activate).toBeVisible();
+    await context.setOffline(true);
+    try {
+      await activate.click();
+      await expect(page.getByText('Không thể đặt CV đang dùng', { exact: true })).toBeVisible();
+      expect(observed.pageErrors).toEqual([]);
+    } finally { await context.setOffline(false); }
+    expect((await ok('GET', '/students/me/cv/active', token)).id).toBe(m.cvs.student[0].id);
+    await page.reload();
+    await expect(activate).toBeVisible();
+  } finally {
+    await ok('DELETE', `/students/me/cv/${secondary.id}`, token);
+  }
 });
