@@ -82,11 +82,10 @@ interface JobDetailResponse extends JobResponse {
 }
 
 interface SkillResponse {
-  id: number;
+  id: number | null;
   name: string;
-  normalizedName: string;
-  category: string | null;
-  description: string | null;
+  canonicalName: string;
+  aliases: string[];
 }
 
 interface CompanyResponse {
@@ -734,6 +733,7 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
   const [skillKeyword, setSkillKeyword] = useState("");
   const [skillSearch, setSkillSearch] = useState("");
   const [skillPage, setSkillPage] = useState(1);
+  const [addingSkill, setAddingSkill] = useState(false);
   const skillsQuery = useAsyncData(() => getSkills(skillSearch, skillPage), [skillSearch, skillPage]);
   const editing = mode === "edit";
   const verifiedCompany = Boolean(company && isCompanyVerified(company));
@@ -745,14 +745,19 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
     if (job) setForm(mapJobToForm(job));
   }, [job]);
 
-  const selectedSkillIds = useMemo(() => new Set(form.skillIds), [form.skillIds]);
-
   function update<K extends keyof JobFormState>(key: K, value: JobFormState[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function toggleSkill(value: string, name: string, checked: boolean) {
+  function toggleSkill(value: string, name: string, checked: boolean, aliases: string[] = [name]) {
+    if (checked) setErrors((current) => {
+      const next = { ...current };
+      delete next.skills;
+      return next;
+    });
     setForm((current) => {
+      if (checked && Object.values(current.skillNames).some((selected) =>
+        aliases.some((alias) => comparableSkillName(alias) === comparableSkillName(selected)))) return current;
       const skillConfig = { ...current.skillConfig };
       const skillNames = { ...current.skillNames };
       if (checked) {
@@ -769,6 +774,31 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
         skillConfig,
       };
     });
+  }
+
+  async function addManualSkill() {
+    const name = skillKeyword.trim();
+    if (!name || addingSkill) return;
+    setAddingSkill(true);
+    try {
+      let page = 1;
+      let match: SkillResponse | undefined;
+      let result: PageResponse<SkillResponse>;
+      do {
+        result = await getSkills(name, page++);
+        match = result.items.find((skill) => skill.aliases.some(
+          (alias) => comparableSkillName(alias) === comparableSkillName(name),
+        ));
+      } while (!match && page <= result.totalPages);
+      toggleSkill(match?.id != null ? String(match.id) : "name:" + comparableSkillName(match?.name ?? name),
+        match?.name ?? name, true, match?.aliases ?? [name]);
+      setSkillKeyword("");
+      skillInputRef.current?.focus();
+    } catch (error) {
+      setErrors((current) => ({ ...current, skills: getErrorMessage(error) }));
+    } finally {
+      setAddingSkill(false);
+    }
   }
 
   function updateSkillConfig(skillId: string, patch: Partial<SkillConfig>) {
@@ -800,6 +830,7 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
   }
 
   async function save(nextStatus?: JobStatus) {
+    if (addingSkill) return;
     const targetStatus = nextStatus ?? form.status;
     if (!validate(targetStatus)) return;
     if (targetStatus !== "DRAFT" && !verifiedCompany) {
@@ -885,14 +916,9 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
                 setSkillPage(1);
               }}>Tìm kỹ năng</Button>
               <Button type="button" variant="secondary"
-                disabled={!skillKeyword.trim() || Object.values(form.skillNames).some((name) =>
+                disabled={addingSkill || !skillKeyword.trim() || Object.values(form.skillNames).some((name) =>
                   comparableSkillName(name) === comparableSkillName(skillKeyword))}
-                onClick={() => {
-                  const name = skillKeyword.trim();
-                  toggleSkill("name:" + comparableSkillName(name), name, true);
-                  setSkillKeyword("");
-                  skillInputRef.current?.focus();
-                }}>Thêm tên nhập tay</Button>
+                onClick={addManualSkill}>Thêm tên nhập tay</Button>
             </div>
             <p role="status" className="my-3 text-sm font-semibold text-[#134B43]">Đã chọn {form.skillIds.length} kỹ năng</p>
             {skillsQuery.loading && <LoadingState />}
@@ -901,13 +927,19 @@ function JobFormView({ mode, job, company, onSaved }: { mode: "create" | "edit";
               <>
                 {skillsQuery.data.items.length === 0 && <EmptyState message="Chưa tìm thấy kỹ năng phù hợp." />}
                 <div className="my-3 grid gap-2 md:grid-cols-2">
-                  {skillsQuery.data.items.map((skill) => (
-                    <label key={skill.id} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm">
-                      <input type="checkbox" checked={selectedSkillIds.has(String(skill.id))}
-                        onChange={(event) => toggleSkill(String(skill.id), skill.name, event.target.checked)} />
-                      {skill.name}
-                    </label>
-                  ))}
+                  {skillsQuery.data.items.map((skill) => {
+                    const selected = form.skillIds.find((id) => skill.aliases.some(
+                      (alias) => comparableSkillName(alias) === comparableSkillName(form.skillNames[id]),
+                    ));
+                    const value = skill.id == null ? "name:" + comparableSkillName(skill.name) : String(skill.id);
+                    return (
+                      <label key={skill.canonicalName} className="flex items-center gap-2 rounded-xl border border-slate-200 p-3 text-sm">
+                        <input type="checkbox" checked={Boolean(selected)}
+                          onChange={(event) => toggleSkill(selected ?? value, selected ? form.skillNames[selected] : skill.name, event.target.checked, skill.aliases)} />
+                        {skill.name}
+                      </label>
+                    );
+                  })}
                 </div>
                 <Pagination page={skillPage} totalPages={skillsQuery.data.totalPages} onPageChange={setSkillPage} />
               </>
@@ -1407,14 +1439,15 @@ function isCompanyVerified(company: CompanyResponse) {
 }
 
 async function getSkills(keyword: string, page: number) {
-  const response = await httpClient.get<ApiResponse<PageResponse<SkillResponse>>>("/skills", {
+  const response = await httpClient.get<ApiResponse<PageResponse<SkillResponse>>>("/skills/canonical", {
     params: { page, size: 20, keyword: keyword || undefined },
   });
   return response.data.data;
 }
 
 function comparableSkillName(name: string) {
-  return name.trim().replace(/\s+/gu, " ").toLocaleLowerCase("vi");
+  return name.normalize("NFC").toLowerCase().replace(/ß/gu, "ss").replace(/ς/gu, "σ")
+    .replace(/\s+/gu, " ").trim().normalize("NFC");
 }
 
 async function createJob(payload: ReturnType<typeof buildJobPayload>) {
