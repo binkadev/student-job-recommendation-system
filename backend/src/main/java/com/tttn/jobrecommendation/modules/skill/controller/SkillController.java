@@ -6,6 +6,7 @@ import com.tttn.jobrecommendation.modules.skill.dto.request.SkillFilterRequest;
 import com.tttn.jobrecommendation.modules.skill.dto.request.SkillRequest;
 import com.tttn.jobrecommendation.modules.skill.dto.response.SkillResponse;
 import com.tttn.jobrecommendation.modules.skill.service.SkillService;
+import com.tttn.jobrecommendation.modules.skill.service.CanonicalSkillSearchService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,6 +27,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class SkillController {
 
     private final SkillService skillService;
+    private final CanonicalSkillSearchService canonicalSkillSearchService;
+
+    @GetMapping("/canonical")
+    @PreAuthorize("hasAnyRole('STUDENT', 'COMPANY', 'ADMIN')")
+    public ApiResponse<PageResponse<CanonicalSkillSearchService.Result>> getCanonicalSkills(
+            @Valid @ModelAttribute SkillFilterRequest request) {
+        return ApiResponse.success(canonicalSkillSearchService.search(request));
+    }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('STUDENT', 'COMPANY', 'ADMIN')")

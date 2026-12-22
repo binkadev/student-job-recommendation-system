@@ -128,12 +128,12 @@ describe("RecruiterCandidatesPage job filter source", () => {
 });
 
 describe("Job form limits and skill settings", () => {
-  const skills = pageOf([{ id: 5, name: "React", category: "Frontend" }, { id: 6, name: "Java", category: "Backend" }], 1, 100, 2);
+  const skills = pageOf([{ id: 5, name: "React", canonicalName: "react", aliases: ["react"] }, { id: 6, name: "Java", canonicalName: "java", aliases: ["java"] }], 1, 100, 2);
 
   function mockForm(detail?: ReturnType<typeof job>) {
     vi.mocked(httpClient.get).mockImplementation(async (url) => {
       if (url === "/companies/me") return envelope({ id: 7, status: "VERIFIED" });
-      if (url === "/skills") return envelope(skills);
+      if (url === "/skills/canonical") return envelope(skills);
       if (detail && url === `/jobs/${detail.id}`) return envelope(detail);
       throw new Error(`Unexpected GET ${url}`);
     });
