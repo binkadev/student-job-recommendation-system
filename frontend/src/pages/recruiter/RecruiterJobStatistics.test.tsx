@@ -127,9 +127,9 @@ describe("DATN W1-B2.2 — Per-Job Statistics (/recruiter/jobs/:jobId/statistics
     renderStatistics();
 
     expect(await screen.findByRole("heading", { name: "Thống kê tin tuyển dụng" })).toBeInTheDocument();
-    expect(httpClient.get).toHaveBeenCalledWith("/companies/me/recruitment-report", {
+    await waitFor(() => expect(httpClient.get).toHaveBeenCalledWith("/companies/me/recruitment-report", {
       params: { jobId: 42, page: 1, size: 10 },
-    });
+    }));
 
     // Server-side KPIs (must use 125 from summary, never 2 from page=1 items)
     expect(await screen.findByTestId("job-stat-total-applications")).toHaveTextContent("125");
