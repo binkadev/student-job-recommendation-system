@@ -1,6 +1,6 @@
 import { Activity, BriefcaseBusiness, Building2, Database, ShieldCheck, UserCog } from "lucide-react";
 import type { ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageContainer } from "../../components/common/PageContainer";
 import { PageHeader } from "../../components/common/PageHeader";
@@ -17,7 +17,6 @@ import { useAsyncData } from "../../hooks/useAsyncData";
 import { httpClient } from "../../services/api/httpClient";
 
 type BackendJobStatus = "DRAFT" | "PENDING_APPROVAL" | "ACTIVE" | "CLOSED" | "REJECTED" | "EXPIRED";
-type UserRole = "STUDENT" | "COMPANY" | "ADMIN";
 type AuditResult = "SUCCESS" | "FAILED" | "WARNING";
 
 interface ApiResponse<T> {
@@ -35,27 +34,13 @@ interface PageResponse<T> {
   totalPages: number;
 }
 
-interface JobResponse {
-  id: number;
-  companyId: number;
-  title: string;
-  status: BackendJobStatus;
-  deadline: string | null;
-  createdAt: string;
-}
-
 interface AnalyticsData {
-  jobs: JobResponse[];
-  totalJobs: number;
-  activeJobs: number;
-  totalUsers: number;
-  totalCompanies: number;
-}
-
-interface PublicStatisticsResponse {
-  totalJobs?: number | null;
-  jobCount?: number | null;
-  jobs?: number | null;
+  fromDate: string;
+  toDate: string;
+  current: Record<string, number>;
+  jobStatuses: Record<BackendJobStatus, number>;
+  dailyJobsCreated: { date: string; jobsCreated: number }[];
+  adminUsers: number;
 }
 
 interface AuditLogRow {
@@ -93,20 +78,21 @@ export function AdminAnalyticsPage({ mode = "analytics" }: { mode?: "analytics" 
 
 function AnalyticsPage() {
   const analyticsQuery = useAsyncData(getAnalyticsData, []);
-  const jobs = useMemo(() => analyticsQuery.data?.jobs ?? [], [analyticsQuery.data?.jobs]);
-  const totalJobs = analyticsQuery.data?.totalJobs ?? 0;
-  const totalUsers = analyticsQuery.data?.totalUsers ?? 0;
-  const totalCompanies = analyticsQuery.data?.totalCompanies ?? 0;
-  const activeJobs = analyticsQuery.data?.activeJobs ?? 0;
-  const pendingJobs = jobs.filter((job) => job.status === "PENDING_APPROVAL").length;
-  const effectiveStatusCounts = useMemo(() => buildEffectiveJobStatusCounts(jobs), [jobs]);
-  const inactiveJobs = effectiveStatusCounts.CLOSED + effectiveStatusCounts.REJECTED + effectiveStatusCounts.EXPIRED;
-  const statusChartData = useMemo(() => buildStatusChartData(effectiveStatusCounts, activeJobs), [activeJobs, effectiveStatusCounts]);
-  const trendChartData = useMemo(() => buildTrendChartData(jobs), [jobs]);
+  const data = analyticsQuery.data;
 
   if (analyticsQuery.loading && !analyticsQuery.data) {
     return <PageContainer><LoadingState /></PageContainer>;
   }
+
+  if (!data) {
+    return <PageContainer><ErrorState message={analyticsQuery.error ?? "Không thể tải thống kê."} /></PageContainer>;
+  }
+  const statusChartData = (Object.keys(statusLabels) as BackendJobStatus[]).map((status) => ({
+    label: statusLabels[status], value: data.jobStatuses[status],
+  }));
+  const trendChartData = data.dailyJobsCreated.map((day) => ({
+    label: day.date.split("-").reverse().slice(0, 2).join("/"), jobs: day.jobsCreated,
+  }));
 
   return (
     <PageContainer>
@@ -114,14 +100,13 @@ function AnalyticsPage() {
       {analyticsQuery.error ? <div className="mb-5"><ErrorState message={analyticsQuery.error} /></div> : null}
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={<BriefcaseBusiness size={20} />} label="Tổng việc làm" value={totalJobs} />
-        <Metric icon={<ShieldCheck size={20} />} label="Việc đang tuyển" value={activeJobs} />
-        <Metric icon={<Activity size={20} />} label="Tin chờ duyệt" value={pendingJobs} />
-        <Metric icon={<Database size={20} />} label="Tin không active" value={inactiveJobs} />
-        <Metric icon={<Building2 size={20} />} label="Doanh nghiệp" value={totalCompanies} />
-        <Metric icon={<UserCog size={20} />} label="Người dùng" value={totalUsers} />
-        <Metric icon={<Activity size={20} />} label="Đơn ứng tuyển" value={0} />
-        <Metric icon={<Database size={20} />} label="CV" value={0} />
+        <Metric icon={<BriefcaseBusiness size={20} />} label="Tổng việc làm" value={data.current.JOBS_ALL} />
+        <Metric icon={<ShieldCheck size={20} />} label="Việc đang tuyển" value={data.jobStatuses.ACTIVE} />
+        <Metric icon={<Activity size={20} />} label="Tin chờ duyệt" value={data.jobStatuses.PENDING_APPROVAL} />
+        <Metric icon={<Database size={20} />} label="Tin không ở trạng thái đang tuyển" value={data.current.JOBS_ALL - data.jobStatuses.ACTIVE} />
+        <Metric icon={<Building2 size={20} />} label="Doanh nghiệp" value={data.current.COMPANIES} />
+        <Metric icon={<UserCog size={20} />} label="Người dùng" value={data.current.STUDENTS + data.current.RECRUITERS + data.adminUsers} />
+        <Metric icon={<Activity size={20} />} label="Đơn ứng tuyển" value={data.current.APPLICATIONS_ALL} />
       </div>
 
       <div className="mt-5 grid gap-5 xl:grid-cols-2">
@@ -136,7 +121,7 @@ function AnalyticsPage() {
             </BarChart>
           </ResponsiveContainer>
         </ChartCard>
-        <ChartCard title="Việc làm tạo mới theo thời gian">
+        <ChartCard title={"Việc làm tạo mới (" + data.fromDate.split("-").reverse().join("/") + " – " + data.toDate.split("-").reverse().join("/") + ")"}>
           <ResponsiveContainer>
             <LineChart data={trendChartData}>
               <CartesianGrid stroke="#E2E8EE" strokeDasharray="3 3" vertical={false} />
@@ -221,128 +206,13 @@ function Metric({ icon, label, value }: { icon: ReactNode; label: string; value:
 }
 
 async function getAnalyticsData(): Promise<AnalyticsData> {
-  const [jobsByStatus, publicStatistics, students, recruiters, admins, companies] = await Promise.all([
-    getJobsByStatus(),
-    getPublicStatistics(),
-    getAdminUserCount("STUDENT"),
-    getAdminUserCount("COMPANY"),
-    getAdminUserCount("ADMIN"),
-    getAdminCompanyCount(),
+  const [dashboard, admins] = await Promise.all([
+    httpClient.get<ApiResponse<AnalyticsData>>("/admin/dashboard"),
+    httpClient.get<ApiResponse<PageResponse<unknown>>>("/admin/users", {
+      params: { page: 1, size: 1, role: "ADMIN" },
+    }),
   ]);
-  const jobs = Object.values(jobsByStatus)
-    .flatMap((result) => result.items)
-    .sort((left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime());
-
-  return {
-    jobs,
-    totalJobs: jobs.length,
-    activeJobs: getTotalPublicJobs(publicStatistics, jobs.filter((job) => job.status === "ACTIVE").length),
-    totalUsers: students + recruiters + admins,
-    totalCompanies: companies,
-  };
-}
-
-async function getJobsByStatus() {
-  const statuses = Object.keys(statusLabels) as BackendJobStatus[];
-  const responses = await Promise.all(statuses.map(async (status) => {
-    const response = await httpClient.get<ApiResponse<PageResponse<JobResponse>>>("/jobs", {
-      params: { page: 1, size: 100, status },
-    });
-    return [status, response.data.data] as const;
-  }));
-
-  return Object.fromEntries(responses) as Record<BackendJobStatus, PageResponse<JobResponse>>;
-}
-
-async function getPublicStatistics(): Promise<PublicStatisticsResponse | null> {
-  try {
-    const response = await httpClient.get<ApiResponse<PublicStatisticsResponse>>("/public/statistics");
-    return response.data.data;
-  } catch {
-    return null;
-  }
-}
-
-function getTotalPublicJobs(stats: PublicStatisticsResponse | null, fallback: number) {
-  return Number(stats?.totalJobs ?? stats?.jobCount ?? stats?.jobs ?? fallback);
-}
-
-async function getAdminUserCount(role: UserRole) {
-  const response = await httpClient.get<ApiResponse<PageResponse<unknown>>>("/admin/users", {
-    params: { page: 1, size: 1, role },
-  });
-  return response.data.data.totalItems;
-}
-
-async function getAdminCompanyCount() {
-  const response = await httpClient.get<ApiResponse<PageResponse<unknown>>>("/admin/companies", {
-    params: { page: 1, size: 1 },
-  });
-  return response.data.data.totalItems;
-}
-
-function buildStatusChartData(counts: Record<BackendJobStatus, number>, publicActiveJobs: number) {
-  return (Object.keys(statusLabels) as BackendJobStatus[]).map((status) => ({
-    label: statusLabels[status],
-    value: status === "ACTIVE" ? publicActiveJobs : counts[status],
-  }));
-}
-
-function buildEffectiveJobStatusCounts(jobs: JobResponse[]) {
-  return jobs.reduce((counts, job) => {
-    counts[getEffectiveJobStatus(job)] += 1;
-    return counts;
-  }, emptyJobStatusCounts());
-}
-
-function emptyJobStatusCounts(): Record<BackendJobStatus, number> {
-  return {
-    DRAFT: 0,
-    PENDING_APPROVAL: 0,
-    ACTIVE: 0,
-    CLOSED: 0,
-    REJECTED: 0,
-    EXPIRED: 0,
-  };
-}
-
-function getEffectiveJobStatus(job: Pick<JobResponse, "status" | "deadline">): BackendJobStatus {
-  if (job.status === "ACTIVE" && isExpiredDeadline(job.deadline)) return "EXPIRED";
-  return job.status;
-}
-
-function isExpiredDeadline(value?: string | null) {
-  if (!value) return false;
-  const deadline = new Date(value);
-  if (Number.isNaN(deadline.getTime())) return false;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  deadline.setHours(0, 0, 0, 0);
-  return deadline.getTime() < today.getTime();
-}
-
-function buildTrendChartData(jobs: JobResponse[]) {
-  const today = new Date();
-  today.setHours(23, 59, 59, 999);
-  return Array.from({ length: 6 }, (_, index) => {
-    const end = addDays(today, -(5 - index) * 5);
-    const start = addDays(end, -4);
-    start.setHours(0, 0, 0, 0);
-    end.setHours(23, 59, 59, 999);
-    return {
-      label: `${formatShortDate(start)}-${formatShortDate(end)}`,
-      jobs: jobs.filter((job) => {
-        const createdAt = new Date(job.createdAt).getTime();
-        return createdAt >= start.getTime() && createdAt <= end.getTime();
-      }).length,
-    };
-  });
-}
-
-function addDays(value: Date, days: number) {
-  const next = new Date(value);
-  next.setDate(next.getDate() + days);
-  return next;
+  return { ...dashboard.data.data, adminUsers: admins.data.data.totalItems };
 }
 
 function getAuditTone(result: AuditResult) {
@@ -355,8 +225,4 @@ function getAuditTone(result: AuditResult) {
 function formatDateTime(value?: string | null) {
   if (!value) return "Chưa cập nhật";
   return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
-}
-
-function formatShortDate(value: Date) {
-  return new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit" }).format(value);
 }
