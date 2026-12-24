@@ -25,7 +25,7 @@ JSON API dùng `ApiResponse<T>`, danh sách phân trang public 1-based. Xem cont
 
 Company phải VERIFIED để gửi duyệt; trạng thái và quyền được Backend kiểm tra. Tự duyệt pilot tắt mặc định (`APP_JOB_MODERATION_ENABLED`), giới hạn theo `APP_JOB_MODERATION_PILOT_COMPANY_IDS`; rule rủi ro hoặc điều kiện không rõ chuyển duyệt tay. `expectedModerationEventId` bảo vệ vòng duyệt khỏi quyết định cũ. V28 thêm `job_moderation_events` với actor, lý do, trạng thái và thời gian.
 
-Migrations V26 bổ sung snapshot NLP Job, V27 bổ sung `skills_hash` và index, V28 bổ sung moderation audit. Không sửa migration đã phát hành. DBML và tài liệu schema lịch sử không thay thế migration để khôi phục. Snapshot Dashboard tính trạng thái hiện thời; chỉ số theo kỳ dùng cột thời gian tương ứng như `created_at`, `published_at` hoặc `applied_at`.
+Migrations V26 bổ sung snapshot NLP Job, V27 bổ sung `skills_hash` và index, V28 bổ sung moderation audit. Không sửa migration đã phát hành. DBML chụp schema PostgreSQL V28, còn tài liệu schema cũ là lịch sử; không tài liệu nào thay thế migration để khôi phục. Snapshot Dashboard tính trạng thái hiện thời; chỉ số theo kỳ dùng cột thời gian tương ứng như `created_at`, `published_at` hoặc `applied_at`.
 
 ## Khởi động và kiểm chứng
 

@@ -62,7 +62,7 @@ Trên phiên bản CV tiếng Anh hiện tại, các CV READY hợp lệ thườ
 
 ## Cơ sở dữ liệu và bảo mật
 
-Flyway migrations trong mã hiện tới **V28**; phiên bản triển khai thực tế phải đối chiếu `flyway_schema_history`. V28 thêm audit kiểm duyệt. [Sơ đồ DBML](docs/database-erd.dbml) là sơ đồ lịch sử chưa bao quát đầy đủ các migration mới; migration và entity là nguồn chính xác cho schema hiện tại.
+Flyway migrations trong mã hiện tới **V28**; phiên bản triển khai thực tế phải đối chiếu `flyway_schema_history`. V28 thêm audit kiểm duyệt. [Sơ đồ DBML](docs/database-erd.dbml) mô tả 25 bảng và 42 quan hệ trong PostgreSQL cô lập sau V28; migration là nguồn có thẩm quyền cho constraint, index và khôi phục schema.
 
 Backend dùng JWT, RBAC, kiểm tra sở hữu doanh nghiệp/sinh viên, validation, khóa và transaction cho các luồng liên quan. CV và tài liệu xác minh được giữ trong volume riêng. API trả `ApiResponse<T>` và phân trang 1-based; file CV được stream sau khi kiểm tra quyền. Không đưa mật khẩu, JWT, khóa API hay dữ liệu cá nhân vào Git.
 
@@ -114,7 +114,7 @@ deploy/         Cấu hình triển khai       scripts/       Công cụ vận h
 ```
 
 - [Chỉ mục tài liệu](docs/README.md) và [giới hạn](docs/known-limitations.md).
-- [API](docs/api-contract.md), [schema](docs/database-schema.md), [ERD lịch sử](docs/database-erd.dbml).
+- [API](docs/api-contract.md), [schema](docs/database-schema.md), [ERD V28](docs/database-erd.dbml).
 - [Hướng dẫn AI](ai-service/README.md), [công bố từ vựng](docs/datn/v28-skill-vocabulary-release.md), [Docker](docs/docker-core.md).
 - [Bằng chứng V28 cô lập](docs/datn/v27-post-review-acceptance.md) và [báo cáo giao diện lịch sử](docs/NOVA_MOTION_V2_COMPLETION_REPORT.md).
 

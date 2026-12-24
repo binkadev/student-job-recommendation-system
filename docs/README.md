@@ -15,7 +15,7 @@
 Các tài liệu dưới đây giữ lại để truy nguyên thiết kế, API và kết quả tại thời điểm viết. Chúng có thể mô tả hợp đồng song ngữ, công thức cũ, đường dẫn máy local hoặc môi trường không còn tồn tại; không dùng như bằng chứng triển khai hiện tại:
 
 - [API contract lịch sử](api-contract.md), [candidate ranking contract lịch sử](candidate-ranking-contract.md), [V3 migration contract lịch sử](recommendation-ranking-v3-contract.md).
-- [Schema lịch sử](database-schema.md) và [DBML](database-erd.dbml); đối chiếu migrations và entity trước khi dùng.
+- [Schema lịch sử](database-schema.md); [DBML V28](database-erd.dbml) được dựng từ PostgreSQL cô lập, đối chiếu migration trước khi dùng.
 - [Docker core](docker-core.md), [container images](container-images.md), [runbook](runbook.md), [demo runbook](demo-runbook.md).
 - [Bằng chứng V28 cô lập](datn/v27-post-review-acceptance.md), [NOVA MOTION V2](NOVA_MOTION_V2_COMPLETION_REPORT.md), [kiểm thử trước đây](final-verification.md).
 - [Benchmark Backend lịch sử](backend-performance-baseline.md), [công cụ benchmark](../performance/README.md) và [đánh giá AI](../ai-service/evaluation/README.md).
