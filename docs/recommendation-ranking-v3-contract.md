@@ -1,5 +1,7 @@
 # Recommendation & Candidate Ranking V3 Contract
 
+> Historical migration contract. English-only Global-IDF processing and 50:50 scoring supersede older bilingual/65:35 descriptions in current source; see [final-contract.md](final-contract.md).
+
 ## 1. Purpose
 
 This document is the implementation source of truth for the V3 migration of:

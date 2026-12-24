@@ -2,7 +2,7 @@
 
 ## Project
 
-Student Job Recommendation System for IT students using Content-Based Filtering, bilingual CV processing, TF-IDF, Cosine Similarity, and canonical skill matching.
+Student Job Recommendation System for IT students using Content-Based Filtering, English CV processing, TF-IDF, Cosine Similarity, and canonical skill matching.
 
 ## Source of Truth
 
@@ -11,33 +11,9 @@ Student Job Recommendation System for IT students using Content-Based Filtering,
 - Do not use legacy branches such as `THI`, `Bao_RECOMMENDATION_Error`, `Bao_RECOMMENDATION_v2`, or similarly named personal branches as the source of domain behavior.
 - A legacy branch may only be consulted for historical context, and every reused change must be reviewed against the current `master` contracts, migrations, and tests.
 
-## Active V3 Migration Guardrails
+## Current Release Contract
 
-When working on branch `fix/recommendation-ranking-v3`, read and obey:
-
-```text
-docs/recommendation-ranking-v3-contract.md
-```
-
-That document is the temporary source of truth for the Recommendation/Ranking V3 migration and supersedes the V2 scoring semantics in this file only for code intentionally being migrated to V3.
-
-Mandatory V3 invariants:
-
-- Student Recommendation and Company Candidate Ranking consume persisted CV `processedText`, canonical/extracted skills, `languageCode`, `languageConfidence`, and `processingVersion`.
-- V3 scoring must not language-detect or preprocess CV text again.
-- CV parsing/preprocessing remains on the existing V2 processing pipeline unless a separate reviewed migration changes it.
-- `PRIMARY` maps only to `SAME_LANGUAGE_HYBRID`.
-- `FALLBACK` maps only to `CROSS_LANGUAGE_SKILL_BASED`.
-- PRIMARY: `rankingScore = overallScore`; `textScore` and `overallScore` are non-null.
-- FALLBACK: `rankingScore = skillScore`; `textScore = null`; `overallScore = null`.
-- Same-language weights remain 0.65 text and 0.35 skill when Job skills exist.
-- Do not compare PRIMARY and FALLBACK as one calibrated overall-score scale.
-- Student V3 keeps one global result limit but orders PRIMARY before FALLBACK.
-- Company V3 ranks PRIMARY and FALLBACK independently and uses separate requested limits.
-- Backend remains the source of truth for validation, official ordering, rank assignment, persistence, and public response semantics.
-- AI never returns official `rankPosition` or `tierRankPosition`.
-- Existing V2 endpoints/tests must remain intact during migration.
-- Do not edit Frontend as part of Backend/AI V3 implementation unless explicitly requested.
+The historical V3 migration and bilingual/65:35 documents are not the contract of current master. Read `docs/final-contract.md` and the current source and tests. Preserve the published V28 English CV pipeline, Global-IDF, snapshots, canonical skill mapping, and the 50:50 PRIMARY scoring and skill-only FALLBACK semantics. Do not change AI models or scoring without a reviewed change.
 
 ## Current Repository Scope
 
@@ -51,7 +27,7 @@ The repository currently contains:
 - Performance tooling and benchmark evidence
 - API and integration documentation
 
-The frontend source was introduced as a mock-data UI without Backend integration. Do not claim that frontend flows are connected to the current Backend or AI contracts unless the claim is supported by current code and end-to-end runtime evidence.
+Frontend is integrated with Backend for verified flows. Validate specific claims against current source and end-to-end evidence; do not assume every feature has been verified.
 
 ## Current Architecture
 
@@ -74,8 +50,7 @@ The Spring Boot backend is the system of record. It owns:
 The FastAPI AI Service is stateless computation. It owns:
 
 - PDF and DOCX text extraction
-- English and Vietnamese language detection
-- Deterministic English and Vietnamese preprocessing
+- English CV language detection and preprocessing
 - Canonical skill extraction and alias mapping
 - Same-language TF-IDF and Cosine Similarity
 - Cross-language skill-only matching
@@ -85,44 +60,7 @@ The AI Service must not receive user JWTs, access the application database, or o
 
 ## Current AI Contract
 
-Backend uses CV parsing V2 and Recommendation/Ranking V3:
-
-- `POST /internal/v2/cv/parse`
-- `POST /internal/v3/recommendations`
-- `POST /internal/v3/candidate-rankings`
-
-Internal V1/V2 recommendation paths remain available for compatibility and regression coverage; they are not the current public Student generation path.
-
-Current metadata:
-
-- Algorithm: `tfidf-cosine-hybrid`
-- Student algorithm version: `bilingual-recommendation-v3`
-- Company algorithm version: `bilingual-candidate-ranking-v3`
-- Processing version: `bilingual-nlp-v2-skills-v1`
-
-Supported recommendation strategies:
-
-- English CV to English Job: `SAME_LANGUAGE_HYBRID`
-- Vietnamese CV to Vietnamese Job: `SAME_LANGUAGE_HYBRID`
-- English CV to Vietnamese Job: `CROSS_LANGUAGE_SKILL_BASED`
-- Vietnamese CV to English Job: `CROSS_LANGUAGE_SKILL_BASED`
-- Mixed or insufficient-confidence pairs: `CROSS_LANGUAGE_SKILL_BASED`
-
-For same-language jobs with declared skills:
-
-- `rankingScore = overallScore = 0.65 * textScore + 0.35 * skillScore`
-
-For same-language jobs without declared skills:
-
-- `rankingScore = overallScore = textScore`; `skillScore = 0`
-
-For cross-language or insufficient-confidence pairs:
-
-- `textScore = null`
-- `overallScore = null`
-- `rankingScore = skillScore`
-
-V3 AI returns no official ranks. Backend validates results, orders Student PRIMARY before FALLBACK with `rankingScore DESC, jobId ASC` within each tier, assigns global `rankPosition` and per-tier `tierRankPosition`, and persists results. Company ranking uses independent tier limits/ranks. Public `score` is a deprecated alias of `rankingScore`.
+The current internal endpoints and exact version metadata are documented in `docs/final-contract.md`. CV analysis requires a valid English CV and persists the READY snapshot used by recommendation and ranking. With declared job skills, PRIMARY uses `0.5 * textScore + 0.5 * skillScore`; without skills it uses textScore. FALLBACK uses skillScore and has null textScore and overallScore. Do not compare the two tiers as one calibrated scale. Backend validates, orders, ranks and persists results; Student uses a shared result limit, while Company ranks and limits tiers separately. Vocabulary publication is required before a newly created unsupported skill can be published on a job.
 
 ## Tech Stack
 
@@ -144,7 +82,7 @@ V3 AI returns no official ranks. Backend validates results, orders Student PRIMA
 - FastAPI
 - Pydantic V2
 - scikit-learn
-- underthesea
+- spaCy
 - pdfplumber
 - python-docx
 - pytest
@@ -196,7 +134,7 @@ Do not rename established packages or move modules without an explicit architect
 16. Backend must reject malformed or semantically invalid AI responses before persistence.
 17. Keep V1 compatibility behavior isolated from V2 behavior.
 18. Keep documentation synchronized with executable behavior.
-19. Treat the current frontend as mock-data UI until API integration is verified end to end.
+19. Verify frontend integration and error handling with current API contracts and runtime evidence.
 
 ## API Response Format
 
@@ -256,7 +194,7 @@ Roles:
 - `COMPANY`: manage own company profile, jobs, applications, saved candidates, and notification settings
 - `ADMIN`: manage system users, companies, jobs, applications, and skills according to existing endpoint rules
 
-Company verification and Job moderation follow [the policy](docs/datn/company-job-moderation-policy.md): COMPANY registration creates PENDING; only Admin verifies/blocks Company. Any Company can save DRAFT; VERIFIED is required for PENDING_APPROVAL and ACTIVE. Only Admin reviews PENDING_APPROVAL into ACTIVE/REJECTED. Content edits require DRAFT for both Company and Admin; reopening requires draft and review again. Wrong role/ownership is 403, unsupported edges 400. Do not cascade status changes to existing Jobs when Company verification changes; visibility requires VERIFIED. Keep moderation authoritative in Backend and E2E setup on valid Admin APIs.
+Company verification and Job moderation follow [the policy](docs/datn/company-job-moderation-policy.md): COMPANY registration creates PENDING; only Admin verifies/blocks Company. Any Company can save DRAFT; VERIFIED is required for PENDING_APPROVAL and ACTIVE. Admin may review PENDING_APPROVAL into ACTIVE/REJECTED; the V28 automatic moderation pilot is disabled by default and may approve only eligible configured jobs through the authoritative Backend logic. Content edits require DRAFT for both Company and Admin; reopening requires draft and review again. Wrong role/ownership is 403, unsupported edges 400. Do not cascade status changes to existing Jobs when Company verification changes; visibility requires VERIFIED. Keep moderation authoritative in Backend and E2E setup on valid Admin APIs.
 
 Application status mutation locks the Application row before ownership/state checks and writes in the same transaction. Preserve STUDENT PENDING→WITHDRAWN only, Company/Admin PENDING→REVIEWED and PENDING/REVIEWED→ACCEPTED/REJECTED, terminal/no-op rejection400 and foreign mutation403. Latest WITHDRAWN must never be reset to make a fixture reusable. Frontend must preserve confirmed application state on failure, treat unknown as unverified and isolate sessions; cross-tab signals only invalidate/refetch. See [lifecycle evidence](docs/datn/student-application-lifecycle-results.md).
 
@@ -313,6 +251,6 @@ Also verify:
 - no broken imports
 - no missing migration
 - no secret or local environment file committed
-- no stale English-only product metadata for bilingual V2 behavior
+- AI metadata and language claims match the current released implementation
 - documentation matches the current contract and limitations
 - frontend integration claims are supported by current runtime evidence

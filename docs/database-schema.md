@@ -1,10 +1,12 @@
 # Database Schema
 
+> Historical catalog: this document is not a complete V28 schema and contains older scoring references. See [final-contract.md](final-contract.md) and released migrations through V28.
+
 The implemented database is PostgreSQL managed by Flyway migrations under `backend/src/main/resources/db/migration`.
 
 Old migrations must not be edited after being applied. Released `V1`–`V19` remain unchanged; V20 adds the Saved Candidate note revision. The schema below includes V20; verify actual deployed Flyway history separately.
 
-The historical V20 catalog below covers 19 business tables, which use `BIGSERIAL` primary key `id` and non-null `created_at`/`updated_at` timestamps defaulting to `CURRENT_TIMESTAMP`. All released foreign keys use `ON DELETE RESTRICT`. Types, defaults and column nullability are also shown in [the DBML](database-erd.dbml); omitted `not null` means nullable. VARCHAR enum values in application code are not automatically database CHECK constraints.
+The historical V20 catalog below covers 19 business tables, which use `BIGSERIAL` primary key `id` and non-null `created_at`/`updated_at` timestamps defaulting to `CURRENT_TIMESTAMP`. All released foreign keys use `ON DELETE RESTRICT`. The current [V28 DBML](database-erd.dbml) was generated from isolated PostgreSQL; migration SQL remains authoritative. VARCHAR enum values in application code are not automatically database CHECK constraints.
 
 Migration coverage: V1 users; V2 Student/profile/Company; V3 skills; V4 Jobs/Job skills/saved Jobs; V5 CVs/Applications; V6 recommendations; V7 indexes; V8 login timestamp; V9 profile extensions; V10 CV storage/active flag; V11 skill normalization; V12 notifications; V13 saved Candidates/settings; V14 saved searches; V15 CV analysis/recommendation V2 metadata; V16 Candidate Ranking; V17 V3 tier/score/limit semantics; V18 active-application uniqueness; V19 Student profile aggregate revision; V20 Saved Candidate revision; V21 settings revisions; V22 Student extensions; V23 Company extensions; V24 interviews/invitations; V25 Application messaging. See [released migrations](../backend/src/main/resources/db/migration/).
 

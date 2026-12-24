@@ -1,5 +1,7 @@
 # Docker Core Stack
 
+> Historical runbook: verify commands and AI contract against [final-contract.md](final-contract.md), [README](../README.md), and Compose before use. This is not evidence of a current deployment.
+
 Tài liệu này mô tả cách chạy PostgreSQL, FastAPI AI Service và Spring Boot Backend bằng Docker Compose.
 
 ## Phạm vi

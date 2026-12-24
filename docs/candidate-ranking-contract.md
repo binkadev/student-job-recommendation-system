@@ -1,5 +1,7 @@
 # Candidate Ranking Contract
 
+> Historical/mixed-version reference. Current source uses the English Global-IDF contract and 50:50 scoring; see [final-contract.md](final-contract.md).
+
 ## 1. Purpose and authority
 
 This document defines the locked contract for recruiter-side candidate ranking.

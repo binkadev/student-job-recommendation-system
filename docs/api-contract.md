@@ -1,5 +1,7 @@
 # API Contract
 
+> Historical/mixed-version reference: portions below describe pre-V28 bilingual endpoints or 65/35 behavior. For the post-hotfix source contract and active internal paths, see [final-contract.md](final-contract.md) and current controllers/DTOs.
+
 Multipart requests exceeding the servlet file/request size limits return `413`
 with the normal error envelope and `errorCode: "UPLOAD_TOO_LARGE"`. The message
 does not expose multipart parser exceptions or storage details. Limits remain

@@ -1,5 +1,7 @@
 # Container Images and GHCR Runbook
 
+> Historical runbook: verify workflows, image digests and [final-contract.md](final-contract.md) for the target revision; no current deployment or published image is implied.
+
 ## Mục tiêu
 
 Workflow `.github/workflows/container-images.yml` build hai image độc lập từ Dockerfile hiện có và publish lên GitHub Container Registry (GHCR) khi có push vào `master` hoặc push Git tag bắt đầu bằng `v`.

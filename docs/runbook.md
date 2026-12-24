@@ -1,5 +1,7 @@
 # Windows PowerShell Runbook
 
+> Historical runbook: setup, AI contracts and credentials below may be stale. Use [final-contract.md](final-contract.md), the root README, and current environment templates.
+
 This runbook describes the current local stack. It is for development and
 demonstration, not a production deployment procedure.
 

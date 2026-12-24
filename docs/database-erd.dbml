@@ -1,500 +1,455 @@
+// Generated from isolated PostgreSQL 17 after Flyway V28; no business records included.
+// Migration SQL is authoritative for executable constraints, indexes and defaults.
 Project student_job_recommendation {
   database_type: 'PostgreSQL'
-  Note: 'Historical V1-V20 catalog plus additive V24 recruiting tables; V21-V23 profile extensions remain governed by released migrations. V1-V23 migrations unchanged. Partial indexes, predicates, index sort direction and CHECK semantics are documented in table notes and database-schema.md rather than approximated as ordinary unique constraints.'
+  Note: 'Snapshot of public tables after V28; constraints and indexes are represented in table notes. Check migration SQL for exact semantics.'
 }
 
-Table users {
-  id bigint [pk, increment]
-  email varchar(255) [not null, unique]
-  password_hash varchar(255) [not null]
-  full_name varchar(255) [not null]
-  phone varchar(50)
-  role varchar(50) [not null]
-  status varchar(50) [not null, default: 'ACTIVE']
-  last_login_at timestamp
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    role [name: 'idx_users_role']
-    status [name: 'idx_users_status']
-    last_login_at [name: 'idx_users_last_login_at']
-  }
+Table "applications" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'applications_id_seq\'::regclass)']
+  "student_id" "bigint" [not null]
+  "job_id" "bigint" [not null]
+  "cv_file_id" "bigint"
+  "status" "character varying(50)" [not null, note: 'default: \'PENDING\'::character varying']
+  "cover_letter" "text"
+  "applied_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "reviewed_at" "timestamp without time zone"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'applications_pkey: PRIMARY KEY (id) | fk_applications_cv_file_id: FOREIGN KEY (cv_file_id) REFERENCES cv_files(id) ON DELETE RESTRICT | fk_applications_job_id: FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE RESTRICT | fk_applications_student_id: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | applications_pkey: CREATE UNIQUE INDEX applications_pkey ON public.applications USING btree (id) | idx_applications_cv_file_id: CREATE INDEX idx_applications_cv_file_id ON public.applications USING btree (cv_file_id) WHERE (cv_file_id IS NOT NULL) | idx_applications_job_id: CREATE INDEX idx_applications_job_id ON public.applications USING btree (job_id) | idx_applications_status: CREATE INDEX idx_applications_status ON public.applications USING btree (status) | idx_applications_student_id: CREATE INDEX idx_applications_student_id ON public.applications USING btree (student_id) | uk_applications_student_job_active: CREATE UNIQUE INDEX uk_applications_student_job_active ON public.applications USING btree (student_id, job_id) WHERE ((status)::text = ANY ((ARRAY[\'PENDING\'::character varying, \'REVIEWED\'::character varying, \'ACCEPTED\'::character varying])::text[]))'
 }
 
-Table students {
-  id bigint [pk, increment]
-  user_id bigint [not null, unique]
-  student_code varchar(100)
-  university varchar(255)
-  major varchar(255)
-  graduation_year integer
-  location varchar(255)
-  profile_revision bigint [not null, default: 0, note: 'V19: CHECK profile_revision >= 0; shared aggregate/legacy profile CAS revision, not Hibernate entity version.']
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+Table "candidate_ranking_results" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'candidate_ranking_results_id_seq\'::regclass)']
+  "run_id" "bigint" [not null]
+  "application_id" "bigint" [not null]
+  "cv_file_id" "bigint" [not null]
+  "score" "numeric(8,5)" [not null]
+  "text_score" "numeric(8,5)"
+  "skill_score" "numeric(8,5)" [not null]
+  "scoring_strategy" "character varying(50)" [not null]
+  "matched_skills" "jsonb" [not null, note: 'default: \'[]\'::jsonb']
+  "missing_skills" "jsonb" [not null, note: 'default: \'[]\'::jsonb']
+  "reason" "text"
+  "rank_position" "integer" [not null]
+  "cv_processing_version" "character varying(100)"
+  "cv_analyzed_at_snapshot" "timestamp without time zone"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "overall_score" "numeric(8,5)"
+  "ranking_tier" "character varying(20)"
+  "tier_rank_position" "integer"
+  Note: 'candidate_ranking_results_pkey: PRIMARY KEY (id) | chk_candidate_ranking_results_matched_skills_array: CHECK ((jsonb_typeof(matched_skills) = \'array\'::text)) | chk_candidate_ranking_results_missing_skills_array: CHECK ((jsonb_typeof(missing_skills) = \'array\'::text)) | chk_candidate_ranking_results_overall_score: CHECK (((overall_score IS NULL) OR ((overall_score >= (0)::numeric) AND (overall_score <= (1)::numeric)))) | chk_candidate_ranking_results_rank_position: CHECK ((rank_position > 0)) | chk_candidate_ranking_results_ranking_tier: CHECK (((ranking_tier IS NULL) OR ((ranking_tier)::text = ANY ((ARRAY[\'PRIMARY\'::character varying, \'FALLBACK\'::character varying])::text[])))) | chk_candidate_ranking_results_score: CHECK (((score >= (0)::numeric) AND (score <= (1)::numeric))) | chk_candidate_ranking_results_scoring_strategy: CHECK (((scoring_strategy)::text = ANY ((ARRAY[\'SAME_LANGUAGE_HYBRID\'::character varying, \'CROSS_LANGUAGE_SKILL_BASED\'::character varying])::text[]))) | chk_candidate_ranking_results_skill_score: CHECK (((skill_score >= (0)::numeric) AND (skill_score <= (1)::numeric))) | chk_candidate_ranking_results_strategy_text_score: CHECK (((((scoring_strategy)::text = \'SAME_LANGUAGE_HYBRID\'::text) AND (text_score IS NOT NULL)) OR (((scoring_strategy)::text = \'CROSS_LANGUAGE_SKILL_BASED\'::text) AND (text_score IS NULL)))) | chk_candidate_ranking_results_text_score: CHECK (((text_score IS NULL) OR ((text_score >= (0)::numeric) AND (text_score <= (1)::numeric)))) | chk_candidate_ranking_results_tier_rank_position: CHECK (((tier_rank_position IS NULL) OR (tier_rank_position > 0))) | chk_candidate_ranking_results_tier_semantics: CHECK (((ranking_tier IS NULL) OR (((ranking_tier)::text = \'PRIMARY\'::text) AND ((scoring_strategy)::text = \'SAME_LANGUAGE_HYBRID\'::text) AND (text_score IS NOT NULL) AND (overall_score IS NOT NULL) AND (overall_score = score)) OR (((ranking_tier)::text = \'FALLBACK\'::text) AND ((scoring_strategy)::text = \'CROSS_LANGUAGE_SKILL_BASED\'::text) AND (text_score IS NULL) AND (overall_score IS NULL)))) | fk_candidate_ranking_results_application_id: FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE RESTRICT | fk_candidate_ranking_results_cv_file_id: FOREIGN KEY (cv_file_id) REFERENCES cv_files(id) ON DELETE RESTRICT | fk_candidate_ranking_results_run_id: FOREIGN KEY (run_id) REFERENCES candidate_ranking_runs(id) ON DELETE RESTRICT | uk_candidate_ranking_results_run_application: UNIQUE (run_id, application_id) | uk_candidate_ranking_results_run_rank: UNIQUE (run_id, rank_position) | candidate_ranking_results_pkey: CREATE UNIQUE INDEX candidate_ranking_results_pkey ON public.candidate_ranking_results USING btree (id) | idx_candidate_ranking_results_application_id: CREATE INDEX idx_candidate_ranking_results_application_id ON public.candidate_ranking_results USING btree (application_id) | idx_candidate_ranking_results_cv_file_id: CREATE INDEX idx_candidate_ranking_results_cv_file_id ON public.candidate_ranking_results USING btree (cv_file_id) | uk_candidate_ranking_results_run_application: CREATE UNIQUE INDEX uk_candidate_ranking_results_run_application ON public.candidate_ranking_results USING btree (run_id, application_id) | uk_candidate_ranking_results_run_rank: CREATE UNIQUE INDEX uk_candidate_ranking_results_run_rank ON public.candidate_ranking_results USING btree (run_id, rank_position) | uk_candidate_ranking_results_run_tier_rank: CREATE UNIQUE INDEX uk_candidate_ranking_results_run_tier_rank ON public.candidate_ranking_results USING btree (run_id, ranking_tier, tier_rank_position) WHERE ((ranking_tier IS NOT NULL) AND (tier_rank_position IS NOT NULL))'
 }
 
-Table student_profiles {
-  id bigint [pk, increment]
-  student_id bigint [not null, unique]
-  headline varchar(255)
-  summary text
-  education_level varchar(100)
-  gpa numeric(3,2)
-  preferred_job_type varchar(50)
-  preferred_working_model varchar(50)
-  preferred_location varchar(255)
-  education text
-  experience text
-  projects text
-  target_position varchar(255)
-  raw_text text
-  processed_text text
-  profile_completeness integer [not null, default: 0]
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
+Table "candidate_ranking_runs" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'candidate_ranking_runs_id_seq\'::regclass)']
+  "job_id" "bigint" [not null]
+  "request_id" "uuid" [not null]
+  "status" "character varying(50)" [not null]
+  "algorithm" "character varying(100)"
+  "algorithm_version" "character varying(100)"
+  "threshold" "numeric(8,5)" [not null]
+  "requested_limit" "integer"
+  "total_applications_scanned" "integer" [not null, note: 'default: 0']
+  "eligible_candidates" "integer" [not null, note: 'default: 0']
+  "skipped_no_cv" "integer" [not null, note: 'default: 0']
+  "skipped_not_ready" "integer" [not null, note: 'default: 0']
+  "skipped_terminal_status" "integer" [not null, note: 'default: 0']
+  "input_fingerprint" "character varying(64)" [not null]
+  "job_updated_at_snapshot" "timestamp without time zone" [not null]
+  "started_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "finished_at" "timestamp without time zone"
+  "error_message" "text"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "requested_primary_limit" "integer"
+  "requested_fallback_limit" "integer"
+  Note: 'candidate_ranking_runs_pkey: PRIMARY KEY (id) | chk_candidate_ranking_runs_counter_consistency: CHECK ((total_applications_scanned = (((eligible_candidates + skipped_no_cv) + skipped_not_ready) + skipped_terminal_status))) | chk_candidate_ranking_runs_counters_nonnegative: CHECK (((total_applications_scanned >= 0) AND (eligible_candidates >= 0) AND (skipped_no_cv >= 0) AND (skipped_not_ready >= 0) AND (skipped_terminal_status >= 0))) | chk_candidate_ranking_runs_input_fingerprint: CHECK ((char_length((input_fingerprint)::text) = 64)) | chk_candidate_ranking_runs_requested_fallback_limit: CHECK (((requested_fallback_limit IS NULL) OR ((requested_fallback_limit >= 0) AND (requested_fallback_limit <= 100)))) | chk_candidate_ranking_runs_requested_limit: CHECK (((requested_limit >= 1) AND (requested_limit <= 100))) | chk_candidate_ranking_runs_requested_limit_shape: CHECK ((((requested_limit IS NOT NULL) AND (requested_primary_limit IS NULL) AND (requested_fallback_limit IS NULL)) OR ((requested_limit IS NULL) AND (requested_primary_limit IS NOT NULL) AND (requested_fallback_limit IS NOT NULL) AND (((requested_primary_limit + requested_fallback_limit) >= 1) AND ((requested_primary_limit + requested_fallback_limit) <= 100))))) | chk_candidate_ranking_runs_requested_primary_limit: CHECK (((requested_primary_limit IS NULL) OR ((requested_primary_limit >= 0) AND (requested_primary_limit <= 100)))) | chk_candidate_ranking_runs_status: CHECK (((status)::text = ANY ((ARRAY[\'PROCESSING\'::character varying, \'SUCCESS\'::character varying, \'FAILED\'::character varying])::text[]))) | chk_candidate_ranking_runs_threshold: CHECK (((threshold >= (0)::numeric) AND (threshold <= (1)::numeric))) | fk_candidate_ranking_runs_job_id: FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE RESTRICT | uk_candidate_ranking_runs_request_id: UNIQUE (request_id) | candidate_ranking_runs_pkey: CREATE UNIQUE INDEX candidate_ranking_runs_pkey ON public.candidate_ranking_runs USING btree (id) | idx_candidate_ranking_runs_job_status_created_at: CREATE INDEX idx_candidate_ranking_runs_job_status_created_at ON public.candidate_ranking_runs USING btree (job_id, status, created_at DESC, id DESC) | uk_candidate_ranking_runs_job_processing: CREATE UNIQUE INDEX uk_candidate_ranking_runs_job_processing ON public.candidate_ranking_runs USING btree (job_id) WHERE ((status)::text = \'PROCESSING\'::text) | uk_candidate_ranking_runs_request_id: CREATE UNIQUE INDEX uk_candidate_ranking_runs_request_id ON public.candidate_ranking_runs USING btree (request_id)'
 }
 
-Table companies {
-  account_revision bigint [not null, default: 0, note: 'V21: nonnegative account draft revision; checked under existing Company row lock.']
-  id bigint [pk, increment]
-  user_id bigint [not null, unique]
-  company_name varchar(255) [not null]
-  tax_code varchar(100)
-  website_url varchar(500)
-  logo_url varchar(500)
-  industry varchar(150)
-  company_size varchar(100)
-  description text
-  address text
-  phone varchar(50)
-  status varchar(50) [not null, default: 'PENDING']
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    status [name: 'idx_companies_status']
-    company_name [name: 'idx_companies_company_name']
-  }
+Table "companies" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'companies_id_seq\'::regclass)']
+  "user_id" "bigint" [not null]
+  "company_name" "character varying(255)" [not null]
+  "tax_code" "character varying(100)"
+  "website_url" "character varying(500)"
+  "logo_url" "character varying(500)"
+  "industry" "character varying(150)"
+  "company_size" "character varying(100)"
+  "description" "text"
+  "address" "text"
+  "status" "character varying(50)" [not null, note: 'default: \'PENDING\'::character varying']
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "phone" "character varying(50)"
+  "account_revision" "bigint" [not null, note: 'default: 0']
+  "cover_image_url" "character varying(500)"
+  "verification_document_url" "character varying(500)"
+  Note: 'companies_account_revision_check: CHECK ((account_revision >= 0)) | companies_pkey: PRIMARY KEY (id) | fk_companies_user_id: FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT | uk_companies_user_id: UNIQUE (user_id) | companies_pkey: CREATE UNIQUE INDEX companies_pkey ON public.companies USING btree (id) | idx_companies_company_name: CREATE INDEX idx_companies_company_name ON public.companies USING btree (company_name) | idx_companies_status: CREATE INDEX idx_companies_status ON public.companies USING btree (status) | uk_companies_user_id: CREATE UNIQUE INDEX uk_companies_user_id ON public.companies USING btree (user_id)'
 }
 
-Table skills {
-  id bigint [pk, increment]
-  name varchar(150) [not null, unique]
-  normalized_name varchar(150)
-  category varchar(100)
-  description text
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    category [name: 'idx_skills_category']
-  }
-  Note: 'V11 partial unique index uk_skills_normalized_name ON (normalized_name) WHERE normalized_name IS NOT NULL.'
+Table "conversations" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'conversations_id_seq\'::regclass)']
+  "application_id" "bigint" [not null]
+  "company_id" "bigint" [not null]
+  "student_id" "bigint" [not null]
+  "last_message_at" "timestamp without time zone"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'conversations_application_id_fkey: FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE RESTRICT | conversations_application_id_key: UNIQUE (application_id) | conversations_company_id_fkey: FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE RESTRICT | conversations_pkey: PRIMARY KEY (id) | conversations_student_id_fkey: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | conversations_application_id_key: CREATE UNIQUE INDEX conversations_application_id_key ON public.conversations USING btree (application_id) | conversations_pkey: CREATE UNIQUE INDEX conversations_pkey ON public.conversations USING btree (id) | idx_conversations_company_activity: CREATE INDEX idx_conversations_company_activity ON public.conversations USING btree (company_id, COALESCE(last_message_at, created_at) DESC, id DESC) | idx_conversations_student_activity: CREATE INDEX idx_conversations_student_activity ON public.conversations USING btree (student_id, COALESCE(last_message_at, created_at) DESC, id DESC)'
 }
 
-Table student_skills {
-  id bigint [pk, increment]
-  student_id bigint [not null]
-  skill_id bigint [not null]
-  level varchar(50) [not null]
-  source varchar(50) [not null]
-  years_of_experience numeric(4,1)
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (student_id, skill_id) [unique, name: 'uk_student_skills_student_skill']
-    skill_id [name: 'idx_student_skills_skill_id']
-  }
+Table "cv_files" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'cv_files_id_seq\'::regclass)']
+  "student_id" "bigint" [not null]
+  "file_name" "character varying(255)" [not null]
+  "file_url" "character varying(500)" [not null]
+  "content_type" "character varying(100)"
+  "file_size" "bigint"
+  "extracted_text" "text"
+  "uploaded_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "original_file_name" "character varying(255)"
+  "stored_file_name" "character varying(255)"
+  "file_path" "character varying(500)"
+  "processed_text" "text"
+  "is_active" "boolean" [not null, note: 'default: false']
+  "extracted_skills" "jsonb" [not null, note: 'default: \'[]\'::jsonb']
+  "analysis_status" "character varying(30)" [not null, note: 'default: \'NOT_READY\'::character varying']
+  "analysis_error" "text"
+  "language_code" "character varying(20)"
+  "language_confidence" "numeric(5,4)"
+  "processing_version" "character varying(100)"
+  "analysis_warnings" "jsonb" [not null, note: 'default: \'[]\'::jsonb']
+  "analyzed_at" "timestamp without time zone"
+  Note: 'chk_cv_files_analysis_status: CHECK (((analysis_status)::text = ANY ((ARRAY[\'NOT_READY\'::character varying, \'PROCESSING\'::character varying, \'READY\'::character varying, \'FAILED\'::character varying])::text[]))) | chk_cv_files_language_code: CHECK (((language_code IS NULL) OR ((language_code)::text = ANY ((ARRAY[\'en\'::character varying, \'vi\'::character varying, \'mixed\'::character varying, \'unknown\'::character varying])::text[])))) | chk_cv_files_language_confidence: CHECK (((language_confidence IS NULL) OR ((language_confidence >= (0)::numeric) AND (language_confidence <= (1)::numeric)))) | cv_files_pkey: PRIMARY KEY (id) | fk_cv_files_student_id: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | cv_files_pkey: CREATE UNIQUE INDEX cv_files_pkey ON public.cv_files USING btree (id) | idx_cv_files_student_id: CREATE INDEX idx_cv_files_student_id ON public.cv_files USING btree (student_id) | uk_cv_files_student_active: CREATE UNIQUE INDEX uk_cv_files_student_active ON public.cv_files USING btree (student_id) WHERE (is_active = true)'
 }
 
-Table jobs {
-  id bigint [pk, increment]
-  company_id bigint [not null]
-  title varchar(255) [not null]
-  description text [not null]
-  requirements text
-  benefits text
-  location varchar(255)
-  job_type varchar(50) [not null]
-  working_model varchar(50) [not null]
-  status varchar(50) [not null, default: 'DRAFT']
-  salary_min numeric(14,2)
-  salary_max numeric(14,2)
-  currency varchar(10)
-  deadline date
-  published_at timestamp
-  closed_at timestamp
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    company_id [name: 'idx_jobs_company_id']
-    status [name: 'idx_jobs_status']
-    job_type [name: 'idx_jobs_job_type']
-    working_model [name: 'idx_jobs_working_model']
-    deadline [name: 'idx_jobs_deadline']
-  }
+Table "flyway_schema_history" {
+  "installed_rank" "integer" [pk, not null]
+  "version" "character varying(50)"
+  "description" "character varying(200)" [not null]
+  "type" "character varying(20)" [not null]
+  "script" "character varying(1000)" [not null]
+  "checksum" "integer"
+  "installed_by" "character varying(100)" [not null]
+  "installed_on" "timestamp without time zone" [not null, note: 'default: now()']
+  "execution_time" "integer" [not null]
+  "success" "boolean" [not null]
+  Note: 'flyway_schema_history_pk: PRIMARY KEY (installed_rank) | flyway_schema_history_pk: CREATE UNIQUE INDEX flyway_schema_history_pk ON public.flyway_schema_history USING btree (installed_rank) | flyway_schema_history_s_idx: CREATE INDEX flyway_schema_history_s_idx ON public.flyway_schema_history USING btree (success)'
 }
 
-Table job_skills {
-  id bigint [pk, increment]
-  job_id bigint [not null]
-  skill_id bigint [not null]
-  importance varchar(50) [not null]
-  min_level varchar(50)
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (job_id, skill_id) [unique, name: 'uk_job_skills_job_skill']
-    skill_id [name: 'idx_job_skills_skill_id']
-  }
+Table "interviews" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'interviews_id_seq\'::regclass)']
+  "application_id" "bigint" [not null]
+  "company_id" "bigint" [not null]
+  "student_id" "bigint" [not null]
+  "job_id" "bigint" [not null]
+  "title" "character varying(255)" [not null]
+  "scheduled_at" "timestamp without time zone" [not null]
+  "duration_minutes" "integer" [not null]
+  "meeting_type" "character varying(20)" [not null]
+  "location_or_link" "character varying(1000)" [not null]
+  "notes" "text"
+  "status" "character varying(30)" [not null]
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'interviews_application_id_fkey: FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE RESTRICT | interviews_company_id_fkey: FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE RESTRICT | interviews_duration_minutes_check: CHECK (((duration_minutes >= 15) AND (duration_minutes <= 480))) | interviews_job_id_fkey: FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE RESTRICT | interviews_location_or_link_check: CHECK ((btrim((location_or_link)::text) <> \'\'::text)) | interviews_meeting_type_check: CHECK (((meeting_type)::text = ANY ((ARRAY[\'ONLINE\'::character varying, \'ONSITE\'::character varying])::text[]))) | interviews_pkey: PRIMARY KEY (id) | interviews_status_check: CHECK (((status)::text = ANY ((ARRAY[\'SCHEDULED\'::character varying, \'CONFIRMED\'::character varying, \'DECLINED\'::character varying, \'COMPLETED\'::character varying, \'CANCELLED\'::character varying])::text[]))) | interviews_student_id_fkey: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | interviews_title_check: CHECK ((btrim((title)::text) <> \'\'::text)) | idx_interviews_application: CREATE INDEX idx_interviews_application ON public.interviews USING btree (application_id) | idx_interviews_company_created: CREATE INDEX idx_interviews_company_created ON public.interviews USING btree (company_id, created_at DESC, id DESC) | idx_interviews_student_created: CREATE INDEX idx_interviews_student_created ON public.interviews USING btree (student_id, created_at DESC, id DESC) | interviews_pkey: CREATE UNIQUE INDEX interviews_pkey ON public.interviews USING btree (id)'
 }
 
-Table saved_jobs {
-  id bigint [pk, increment]
-  student_id bigint [not null]
-  job_id bigint [not null]
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (student_id, job_id) [unique, name: 'uk_saved_jobs_student_job']
-    job_id [name: 'idx_saved_jobs_job_id']
-  }
+Table "job_invitations" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'job_invitations_id_seq\'::regclass)']
+  "company_id" "bigint" [not null]
+  "student_id" "bigint" [not null]
+  "job_id" "bigint" [not null]
+  "message" "text"
+  "status" "character varying(30)" [not null]
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'job_invitations_company_id_fkey: FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE RESTRICT | job_invitations_job_id_fkey: FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE RESTRICT | job_invitations_pkey: PRIMARY KEY (id) | job_invitations_status_check: CHECK (((status)::text = ANY ((ARRAY[\'PENDING\'::character varying, \'ACCEPTED\'::character varying, \'DECLINED\'::character varying, \'CANCELLED\'::character varying])::text[]))) | job_invitations_student_id_fkey: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | idx_job_invitations_company_created: CREATE INDEX idx_job_invitations_company_created ON public.job_invitations USING btree (company_id, created_at DESC, id DESC) | idx_job_invitations_student_created: CREATE INDEX idx_job_invitations_student_created ON public.job_invitations USING btree (student_id, created_at DESC, id DESC) | job_invitations_pkey: CREATE UNIQUE INDEX job_invitations_pkey ON public.job_invitations USING btree (id) | uk_job_invitations_pending: CREATE UNIQUE INDEX uk_job_invitations_pending ON public.job_invitations USING btree (company_id, student_id, job_id) WHERE ((status)::text = \'PENDING\'::text)'
 }
 
-Table cv_files {
-  id bigint [pk, increment]
-  student_id bigint [not null]
-  file_name varchar(255) [not null]
-  original_file_name varchar(255)
-  stored_file_name varchar(255)
-  file_url varchar(500) [not null]
-  file_path varchar(500)
-  content_type varchar(100)
-  file_size bigint
-  extracted_text text
-  processed_text text
-  extracted_skills jsonb [not null, default: `'[]'::jsonb`]
-  analysis_status varchar(30) [not null, default: 'NOT_READY']
-  analysis_error text
-  language_code varchar(20)
-  language_confidence numeric(5,4)
-  processing_version varchar(100)
-  analysis_warnings jsonb [not null, default: `'[]'::jsonb`]
-  analyzed_at timestamp
-  is_active boolean [not null, default: false]
-  uploaded_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Note: 'V10 partial unique index uk_cv_files_student_active ON (student_id) WHERE is_active = TRUE. V15 CHECKs: analysis_status IN (NOT_READY, PROCESSING, READY, FAILED); nullable language_code IN (en, vi, mixed, unknown); nullable language_confidence BETWEEN 0 AND 1. READY alone does not guarantee V3-compatible metadata.'
-
-  Indexes {
-    student_id [name: 'idx_cv_files_student_id']
-  }
+Table "job_moderation_events" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'job_moderation_events_id_seq\'::regclass)']
+  "job_id" "bigint" [not null]
+  "from_status" "character varying(30)"
+  "to_status" "character varying(30)" [not null]
+  "actor_type" "character varying(10)" [not null]
+  "actor_user_id" "bigint"
+  "reason_code" "character varying(60)" [not null]
+  "created_at" "timestamp with time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'ck_job_moderation_actor: CHECK ((((actor_type)::text = \'SYSTEM\'::text) = (actor_user_id IS NULL))) | ck_job_moderation_changes_status: CHECK (((from_status IS NULL) OR ((from_status)::text <> (to_status)::text))) | job_moderation_events_actor_type_check: CHECK (((actor_type)::text = ANY ((ARRAY[\'COMPANY\'::character varying, \'ADMIN\'::character varying, \'SYSTEM\'::character varying])::text[]))) | job_moderation_events_actor_user_id_fkey: FOREIGN KEY (actor_user_id) REFERENCES users(id) | job_moderation_events_job_id_fkey: FOREIGN KEY (job_id) REFERENCES jobs(id) | job_moderation_events_pkey: PRIMARY KEY (id) | idx_job_moderation_events_job_id: CREATE INDEX idx_job_moderation_events_job_id ON public.job_moderation_events USING btree (job_id, id DESC) | job_moderation_events_pkey: CREATE UNIQUE INDEX job_moderation_events_pkey ON public.job_moderation_events USING btree (id)'
 }
 
-Table applications {
-  id bigint [pk, increment]
-  student_id bigint [not null]
-  job_id bigint [not null]
-  cv_file_id bigint
-  status varchar(50) [not null, default: 'PENDING']
-  cover_letter text
-  applied_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  reviewed_at timestamp
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    student_id [name: 'idx_applications_student_id']
-    job_id [name: 'idx_applications_job_id']
-    status [name: 'idx_applications_status']
-  }
-  Note: 'V18 drops uk_applications_student_job. Partial unique index uk_applications_student_job_active ON (student_id, job_id) WHERE status IN (PENDING, REVIEWED, ACCEPTED). DBML intentionally does not model this as lifetime uniqueness. Service additionally requires latest history REJECTED for reapplication; latest WITHDRAWN blocks it.'
+Table "job_skills" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'job_skills_id_seq\'::regclass)']
+  "job_id" "bigint" [not null]
+  "skill_id" "bigint" [not null]
+  "importance" "character varying(50)" [not null]
+  "min_level" "character varying(50)"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'fk_job_skills_job_id: FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE RESTRICT | fk_job_skills_skill_id: FOREIGN KEY (skill_id) REFERENCES skills(id) ON DELETE RESTRICT | job_skills_pkey: PRIMARY KEY (id) | uk_job_skills_job_skill: UNIQUE (job_id, skill_id) | idx_job_skills_skill_id: CREATE INDEX idx_job_skills_skill_id ON public.job_skills USING btree (skill_id) | job_skills_pkey: CREATE UNIQUE INDEX job_skills_pkey ON public.job_skills USING btree (id) | uk_job_skills_job_skill: CREATE UNIQUE INDEX uk_job_skills_job_skill ON public.job_skills USING btree (job_id, skill_id)'
 }
 
-Table recommendation_runs {
-  id bigint [pk, increment]
-  student_id bigint [not null]
-  cv_file_id bigint
-  source_type varchar(50) [not null]
-  status varchar(50) [not null]
-  algorithm varchar(100)
-  algorithm_version varchar(100)
-  total_jobs_scanned integer [not null, default: 0]
-  started_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  finished_at timestamp
-  error_message text
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    student_id [name: 'idx_recommendation_runs_student_id']
-    status [name: 'idx_recommendation_runs_status']
-  }
-  Note: 'V15 CHECK total_jobs_scanned >= 0; index idx_recommendation_runs_student_status_created_at ON (student_id, status, created_at DESC, id DESC). No Student threshold/limit/request_id/fingerprint columns.'
+Table "jobs" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'jobs_id_seq\'::regclass)']
+  "company_id" "bigint" [not null]
+  "title" "character varying(255)" [not null]
+  "description" "text" [not null]
+  "requirements" "text"
+  "benefits" "text"
+  "location" "character varying(255)"
+  "job_type" "character varying(50)" [not null]
+  "working_model" "character varying(50)" [not null]
+  "status" "character varying(50)" [not null, note: 'default: \'DRAFT\'::character varying']
+  "salary_min" "numeric(14,2)"
+  "salary_max" "numeric(14,2)"
+  "currency" "character varying(10)"
+  "deadline" "date"
+  "published_at" "timestamp without time zone"
+  "closed_at" "timestamp without time zone"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "processed_text" "text"
+  "language_code" "character varying(20)"
+  "language_confidence" "numeric(5,4)"
+  "processing_version" "character varying(100)"
+  "content_hash" "character varying(64)"
+  "analyzed_at" "timestamp without time zone"
+  "skills_hash" "character varying(64)"
+  Note: 'chk_jobs_language_code: CHECK (((language_code IS NULL) OR ((language_code)::text = ANY ((ARRAY[\'en\'::character varying, \'vi\'::character varying, \'mixed\'::character varying, \'unknown\'::character varying])::text[])))) | chk_jobs_language_confidence: CHECK (((language_confidence IS NULL) OR ((language_confidence >= (0)::numeric) AND (language_confidence <= (1)::numeric)))) | fk_jobs_company_id: FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE RESTRICT | jobs_pkey: PRIMARY KEY (id) | idx_jobs_active_company_deadline_id: CREATE INDEX idx_jobs_active_company_deadline_id ON public.jobs USING btree (company_id, deadline, id) WHERE ((status)::text = \'ACTIVE\'::text) | idx_jobs_active_deadline_id: CREATE INDEX idx_jobs_active_deadline_id ON public.jobs USING btree (deadline, id) WHERE ((status)::text = \'ACTIVE\'::text) | idx_jobs_company_id: CREATE INDEX idx_jobs_company_id ON public.jobs USING btree (company_id) | idx_jobs_deadline: CREATE INDEX idx_jobs_deadline ON public.jobs USING btree (deadline) | idx_jobs_job_type: CREATE INDEX idx_jobs_job_type ON public.jobs USING btree (job_type) | idx_jobs_status: CREATE INDEX idx_jobs_status ON public.jobs USING btree (status) | idx_jobs_working_model: CREATE INDEX idx_jobs_working_model ON public.jobs USING btree (working_model) | jobs_pkey: CREATE UNIQUE INDEX jobs_pkey ON public.jobs USING btree (id)'
 }
 
-Table recommendation_results {
-  id bigint [pk, increment]
-  run_id bigint [not null]
-  job_id bigint [not null]
-  score numeric(8,5) [not null]
-  text_score numeric(8,5)
-  skill_score numeric(8,5)
-  scoring_strategy varchar(50)
-  missing_skills jsonb [not null, default: `'[]'::jsonb`]
-  reason text
-  overall_score numeric(8,5)
-  ranking_tier varchar(20)
-  tier_rank_position integer
-  matched_keywords jsonb
-  rank_position integer [not null]
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (run_id, job_id) [unique, name: 'uk_recommendation_results_run_job']
-    job_id [name: 'idx_recommendation_results_job_id']
-    score [name: 'idx_recommendation_results_score']
-  }
-  Note: 'score is physical V3 rankingScore; no ranking_score column. Score CHECKs and V17 tier CHECKs are detailed in database-schema.md. Partial unique uk_recommendation_results_run_tier_rank ON (run_id, ranking_tier, tier_rank_position) WHERE ranking_tier IS NOT NULL AND tier_rank_position IS NOT NULL. idx_recommendation_results_score uses score DESC. No unique (run_id, rank_position) constraint for Student results. Historical incomplete rows may have null tier/ranks/components.'
+Table "messages" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'messages_id_seq\'::regclass)']
+  "conversation_id" "bigint" [not null]
+  "sender_user_id" "bigint" [not null]
+  "sender_role" "character varying(20)" [not null]
+  "content" "text" [not null]
+  "is_read" "boolean" [not null, note: 'default: false']
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'messages_content_check: CHECK (((content ~ \'[^[:space:]]\'::text) AND (char_length(content) <= 5000))) | messages_conversation_id_fkey: FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE RESTRICT | messages_pkey: PRIMARY KEY (id) | messages_sender_role_check: CHECK (((sender_role)::text = ANY ((ARRAY[\'STUDENT\'::character varying, \'COMPANY\'::character varying])::text[]))) | messages_sender_user_id_fkey: FOREIGN KEY (sender_user_id) REFERENCES users(id) ON DELETE RESTRICT | idx_messages_conversation_chronological: CREATE INDEX idx_messages_conversation_chronological ON public.messages USING btree (conversation_id, created_at, id) | idx_messages_unread_sender: CREATE INDEX idx_messages_unread_sender ON public.messages USING btree (conversation_id, sender_user_id) WHERE (is_read = false) | messages_pkey: CREATE UNIQUE INDEX messages_pkey ON public.messages USING btree (id)'
 }
 
-Table notifications {
-  id bigint [pk, increment]
-  user_id bigint [not null]
-  type varchar(50) [not null]
-  title varchar(255) [not null]
-  message text [not null]
-  reference_type varchar(50)
-  reference_id bigint
-  is_read boolean [not null, default: false]
-  read_at timestamp
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    user_id [name: 'idx_notifications_user_id']
-    (user_id, is_read) [name: 'idx_notifications_user_read']
-    created_at [name: 'idx_notifications_created_at']
-  }
+Table "notifications" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'notifications_id_seq\'::regclass)']
+  "user_id" "bigint" [not null]
+  "type" "character varying(50)" [not null]
+  "title" "character varying(255)" [not null]
+  "message" "text" [not null]
+  "reference_type" "character varying(50)"
+  "reference_id" "bigint"
+  "is_read" "boolean" [not null, note: 'default: false']
+  "read_at" "timestamp without time zone"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'fk_notifications_user_id: FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT | notifications_pkey: PRIMARY KEY (id) | idx_notifications_created_at: CREATE INDEX idx_notifications_created_at ON public.notifications USING btree (created_at) | idx_notifications_user_created_id: CREATE INDEX idx_notifications_user_created_id ON public.notifications USING btree (user_id, created_at DESC, id DESC) | idx_notifications_user_id: CREATE INDEX idx_notifications_user_id ON public.notifications USING btree (user_id) | idx_notifications_user_read: CREATE INDEX idx_notifications_user_read ON public.notifications USING btree (user_id, is_read) | notifications_pkey: CREATE UNIQUE INDEX notifications_pkey ON public.notifications USING btree (id)'
 }
 
-Table saved_candidates {
-  id bigint [pk, increment]
-  company_id bigint [not null]
-  student_id bigint [not null]
-  application_id bigint [not null]
-  note text
-  revision bigint [not null, default: 0, note: 'V20: optimistic version; stale Company note edits return 409.']
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    (company_id, student_id) [unique, name: 'uk_saved_candidates_company_student']
-  }
-
-  Note: '''Uniqueness is company_id + student_id; application_id records the source application, not Saved Application uniqueness.'''
+Table "recommendation_results" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'recommendation_results_id_seq\'::regclass)']
+  "run_id" "bigint" [not null]
+  "job_id" "bigint" [not null]
+  "score" "numeric(8,5)" [not null]
+  "matched_keywords" "jsonb"
+  "rank_position" "integer" [not null]
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "text_score" "numeric(8,5)"
+  "skill_score" "numeric(8,5)"
+  "scoring_strategy" "character varying(50)"
+  "missing_skills" "jsonb" [not null, note: 'default: \'[]\'::jsonb']
+  "reason" "text"
+  "overall_score" "numeric(8,5)"
+  "ranking_tier" "character varying(20)"
+  "tier_rank_position" "integer"
+  Note: 'chk_recommendation_results_overall_score: CHECK (((overall_score IS NULL) OR ((overall_score >= (0)::numeric) AND (overall_score <= (1)::numeric)))) | chk_recommendation_results_ranking_tier: CHECK (((ranking_tier IS NULL) OR ((ranking_tier)::text = ANY ((ARRAY[\'PRIMARY\'::character varying, \'FALLBACK\'::character varying])::text[])))) | chk_recommendation_results_score: CHECK (((score >= (0)::numeric) AND (score <= (1)::numeric))) | chk_recommendation_results_scoring_strategy: CHECK (((scoring_strategy IS NULL) OR ((scoring_strategy)::text = ANY ((ARRAY[\'SAME_LANGUAGE_HYBRID\'::character varying, \'CROSS_LANGUAGE_SKILL_BASED\'::character varying])::text[])))) | chk_recommendation_results_skill_score: CHECK (((skill_score IS NULL) OR ((skill_score >= (0)::numeric) AND (skill_score <= (1)::numeric)))) | chk_recommendation_results_text_score: CHECK (((text_score IS NULL) OR ((text_score >= (0)::numeric) AND (text_score <= (1)::numeric)))) | chk_recommendation_results_tier_rank_position: CHECK (((tier_rank_position IS NULL) OR (tier_rank_position > 0))) | chk_recommendation_results_tier_semantics: CHECK (((ranking_tier IS NULL) OR (((ranking_tier)::text = \'PRIMARY\'::text) AND ((scoring_strategy)::text = \'SAME_LANGUAGE_HYBRID\'::text) AND (text_score IS NOT NULL) AND (overall_score IS NOT NULL) AND (overall_score = score)) OR (((ranking_tier)::text = \'FALLBACK\'::text) AND ((scoring_strategy)::text = \'CROSS_LANGUAGE_SKILL_BASED\'::text) AND (text_score IS NULL) AND (overall_score IS NULL)))) | fk_recommendation_results_job_id: FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE RESTRICT | fk_recommendation_results_run_id: FOREIGN KEY (run_id) REFERENCES recommendation_runs(id) ON DELETE RESTRICT | recommendation_results_pkey: PRIMARY KEY (id) | uk_recommendation_results_run_job: UNIQUE (run_id, job_id) | idx_recommendation_results_job_id: CREATE INDEX idx_recommendation_results_job_id ON public.recommendation_results USING btree (job_id) | idx_recommendation_results_run_rank: CREATE INDEX idx_recommendation_results_run_rank ON public.recommendation_results USING btree (run_id, rank_position) | idx_recommendation_results_score: CREATE INDEX idx_recommendation_results_score ON public.recommendation_results USING btree (score DESC) | recommendation_results_pkey: CREATE UNIQUE INDEX recommendation_results_pkey ON public.recommendation_results USING btree (id) | uk_recommendation_results_run_job: CREATE UNIQUE INDEX uk_recommendation_results_run_job ON public.recommendation_results USING btree (run_id, job_id) | uk_recommendation_results_run_tier_rank: CREATE UNIQUE INDEX uk_recommendation_results_run_tier_rank ON public.recommendation_results USING btree (run_id, ranking_tier, tier_rank_position) WHERE ((ranking_tier IS NOT NULL) AND (tier_rank_position IS NOT NULL))'
 }
 
-Table user_notification_settings {
-  revision bigint [not null, default: 0, note: 'V21: nonnegative CAS revision; absent row reads as 0, first insert writes 1.']
-  id bigint [pk, increment]
-  user_id bigint [not null]
-  application_status_enabled boolean [not null, default: true]
-  job_status_enabled boolean [not null, default: true]
-  recommendation_enabled boolean [not null, default: true]
-  system_enabled boolean [not null, default: true]
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Indexes {
-    user_id [unique, name: 'uk_user_notification_settings_user_id']
-  }
-
-  Note: '''V13 user_id is unique. Missing settings rows mean enabled in service behavior; GET does not create a row.'''
+Table "recommendation_runs" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'recommendation_runs_id_seq\'::regclass)']
+  "student_id" "bigint" [not null]
+  "cv_file_id" "bigint"
+  "source_type" "character varying(50)" [not null]
+  "status" "character varying(50)" [not null]
+  "started_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "finished_at" "timestamp without time zone"
+  "error_message" "text"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "algorithm" "character varying(100)"
+  "algorithm_version" "character varying(100)"
+  "total_jobs_scanned" "integer" [not null, note: 'default: 0']
+  Note: 'chk_recommendation_runs_total_jobs_scanned: CHECK ((total_jobs_scanned >= 0)) | fk_recommendation_runs_cv_file_id: FOREIGN KEY (cv_file_id) REFERENCES cv_files(id) ON DELETE RESTRICT | fk_recommendation_runs_student_id: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | recommendation_runs_pkey: PRIMARY KEY (id) | idx_recommendation_runs_cv_file_id: CREATE INDEX idx_recommendation_runs_cv_file_id ON public.recommendation_runs USING btree (cv_file_id) WHERE (cv_file_id IS NOT NULL) | idx_recommendation_runs_status: CREATE INDEX idx_recommendation_runs_status ON public.recommendation_runs USING btree (status) | idx_recommendation_runs_student_id: CREATE INDEX idx_recommendation_runs_student_id ON public.recommendation_runs USING btree (student_id) | idx_recommendation_runs_student_status_created_at: CREATE INDEX idx_recommendation_runs_student_status_created_at ON public.recommendation_runs USING btree (student_id, status, created_at DESC, id DESC) | recommendation_runs_pkey: CREATE UNIQUE INDEX recommendation_runs_pkey ON public.recommendation_runs USING btree (id) | uk_recommendation_runs_student_processing: CREATE UNIQUE INDEX uk_recommendation_runs_student_processing ON public.recommendation_runs USING btree (student_id) WHERE ((status)::text = \'PROCESSING\'::text)'
 }
 
-Table saved_searches {
-  id bigint [pk, increment]
-  student_id bigint [not null]
-  name varchar(100) [not null]
-  keyword varchar(255)
-  location varchar(255)
-  job_type varchar(50)
-  working_model varchar(50)
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-
-  Note: '''V14 expression unique index uk_saved_searches_student_name_ci ON (student_id, lower(name)); not an ordinary case-sensitive pair unique constraint.'''
+Table "saved_candidates" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'saved_candidates_id_seq\'::regclass)']
+  "company_id" "bigint" [not null]
+  "student_id" "bigint" [not null]
+  "application_id" "bigint" [not null]
+  "note" "text"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "revision" "bigint" [not null, note: 'default: 0']
+  Note: 'fk_saved_candidates_application_id: FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE RESTRICT | fk_saved_candidates_company_id: FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE RESTRICT | fk_saved_candidates_student_id: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | saved_candidates_pkey: PRIMARY KEY (id) | uk_saved_candidates_company_student: UNIQUE (company_id, student_id) | saved_candidates_pkey: CREATE UNIQUE INDEX saved_candidates_pkey ON public.saved_candidates USING btree (id) | uk_saved_candidates_company_student: CREATE UNIQUE INDEX uk_saved_candidates_company_student ON public.saved_candidates USING btree (company_id, student_id)'
 }
 
-Table candidate_ranking_runs {
-  id bigint [pk, increment]
-  job_id bigint [not null]
-  request_id uuid [not null]
-  status varchar(50) [not null]
-  algorithm varchar(100)
-  algorithm_version varchar(100)
-  threshold numeric(8,5) [not null]
-  requested_limit integer
-  total_applications_scanned integer [not null, default: 0]
-  eligible_candidates integer [not null, default: 0]
-  skipped_no_cv integer [not null, default: 0]
-  skipped_not_ready integer [not null, default: 0]
-  skipped_terminal_status integer [not null, default: 0]
-  input_fingerprint varchar(64) [not null]
-  job_updated_at_snapshot timestamp [not null]
-  started_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  finished_at timestamp
-  error_message text
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  requested_primary_limit integer
-  requested_fallback_limit integer
-
-  Indexes {
-    request_id [unique, name: 'uk_candidate_ranking_runs_request_id']
-  }
-
-  Note: '''V16/V17 CHECKs: status PROCESSING/SUCCESS/FAILED; threshold [0,1]; nonnegative counters sum to total_applications_scanned; fingerprint length 64. Either legacy requested_limit [1,100] with both tier limits NULL, or requested_limit NULL with both tier limits [0,100] and sum [1,100]. Partial unique uk_candidate_ranking_runs_job_processing ON (job_id) WHERE status = 'PROCESSING'. Index idx_candidate_ranking_runs_job_status_created_at ON (job_id, status, created_at DESC, id DESC).'''
+Table "saved_jobs" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'saved_jobs_id_seq\'::regclass)']
+  "student_id" "bigint" [not null]
+  "job_id" "bigint" [not null]
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'fk_saved_jobs_job_id: FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE RESTRICT | fk_saved_jobs_student_id: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | saved_jobs_pkey: PRIMARY KEY (id) | uk_saved_jobs_student_job: UNIQUE (student_id, job_id) | idx_saved_jobs_job_id: CREATE INDEX idx_saved_jobs_job_id ON public.saved_jobs USING btree (job_id) | saved_jobs_pkey: CREATE UNIQUE INDEX saved_jobs_pkey ON public.saved_jobs USING btree (id) | uk_saved_jobs_student_job: CREATE UNIQUE INDEX uk_saved_jobs_student_job ON public.saved_jobs USING btree (student_id, job_id)'
 }
 
-Table candidate_ranking_results {
-  id bigint [pk, increment]
-  run_id bigint [not null]
-  application_id bigint [not null]
-  cv_file_id bigint [not null]
-  score numeric(8,5) [not null]
-  text_score numeric(8,5)
-  skill_score numeric(8,5) [not null]
-  scoring_strategy varchar(50) [not null]
-  matched_skills jsonb [not null, default: `'[]'::jsonb`]
-  missing_skills jsonb [not null, default: `'[]'::jsonb`]
-  reason text
-  rank_position integer [not null]
-  cv_processing_version varchar(100)
-  cv_analyzed_at_snapshot timestamp
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  overall_score numeric(8,5)
-  ranking_tier varchar(20)
-  tier_rank_position integer
-
-  Indexes {
-    (run_id, application_id) [unique, name: 'uk_candidate_ranking_results_run_application']
-    (run_id, rank_position) [unique, name: 'uk_candidate_ranking_results_run_rank']
-  }
-
-  Note: '''score is physical V3 rankingScore. V16/V17 score/tier/strategy CHECKs in database-schema.md; matched_skills and missing_skills must be JSON arrays; rank_position > 0. Partial unique uk_candidate_ranking_results_run_tier_rank ON (run_id, ranking_tier, tier_rank_position) WHERE ranking_tier IS NOT NULL AND tier_rank_position IS NOT NULL. Historical nullable tier metadata is preserved.'''
+Table "saved_searches" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'saved_searches_id_seq\'::regclass)']
+  "student_id" "bigint" [not null]
+  "name" "character varying(100)" [not null]
+  "keyword" "character varying(255)"
+  "location" "character varying(255)"
+  "job_type" "character varying(50)"
+  "working_model" "character varying(50)"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'fk_saved_searches_student_id: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | saved_searches_pkey: PRIMARY KEY (id) | saved_searches_pkey: CREATE UNIQUE INDEX saved_searches_pkey ON public.saved_searches USING btree (id) | uk_saved_searches_student_name_ci: CREATE UNIQUE INDEX uk_saved_searches_student_name_ci ON public.saved_searches USING btree (student_id, lower((name)::text))'
 }
 
-Ref: students.user_id > users.id [delete: restrict]
-Ref: student_profiles.student_id > students.id [delete: restrict]
-Ref: companies.user_id > users.id [delete: restrict]
-Ref: student_skills.student_id > students.id [delete: restrict]
-Ref: student_skills.skill_id > skills.id [delete: restrict]
-Ref: jobs.company_id > companies.id [delete: restrict]
-Ref: job_skills.job_id > jobs.id [delete: restrict]
-Ref: job_skills.skill_id > skills.id [delete: restrict]
-Ref: saved_jobs.student_id > students.id [delete: restrict]
-Ref: saved_jobs.job_id > jobs.id [delete: restrict]
-Ref: cv_files.student_id > students.id [delete: restrict]
-Ref: applications.student_id > students.id [delete: restrict]
-Ref: applications.job_id > jobs.id [delete: restrict]
-Ref: applications.cv_file_id > cv_files.id [delete: restrict]
-Ref: recommendation_runs.student_id > students.id [delete: restrict]
-Ref: recommendation_runs.cv_file_id > cv_files.id [delete: restrict]
-Ref: recommendation_results.run_id > recommendation_runs.id [delete: restrict]
-Ref: recommendation_results.job_id > jobs.id [delete: restrict]
-Ref: notifications.user_id > users.id [delete: restrict]
-
-Ref: saved_candidates.company_id > companies.id [delete: restrict]
-Ref: saved_candidates.student_id > students.id [delete: restrict]
-Ref: saved_candidates.application_id > applications.id [delete: restrict]
-Ref: user_notification_settings.user_id > users.id [delete: restrict]
-Ref: saved_searches.student_id > students.id [delete: restrict]
-Ref: candidate_ranking_runs.job_id > jobs.id [delete: restrict]
-Ref: candidate_ranking_results.run_id > candidate_ranking_runs.id [delete: restrict]
-Ref: candidate_ranking_results.application_id > applications.id [delete: restrict]
-Ref: candidate_ranking_results.cv_file_id > cv_files.id [delete: restrict]
-
-
-// V24 additive tables; existing catalog above predates some V21-V23 profile extensions.
-Table interviews {
-  id bigint [pk, increment]
-  application_id bigint [not null, ref: > applications.id]
-  company_id bigint [not null, ref: > companies.id]
-  student_id bigint [not null, ref: > students.id]
-  job_id bigint [not null, ref: > jobs.id]
-  title varchar(255) [not null]
-  scheduled_at timestamp [not null]
-  duration_minutes integer [not null]
-  meeting_type varchar(20) [not null]
-  location_or_link varchar(1000) [not null]
-  notes text
-  status varchar(30) [not null]
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  Indexes {
-    (company_id, created_at, id) [name: 'idx_interviews_company_created', note: 'created_at DESC, id DESC']
-    (student_id, created_at, id) [name: 'idx_interviews_student_created', note: 'created_at DESC, id DESC']
-    application_id [name: 'idx_interviews_application']
-  }
-  Note: 'V24. All FKs ON DELETE RESTRICT. CHECK duration 15-480, nonblank title/location, meeting ONLINE/ONSITE, status SCHEDULED/CONFIRMED/DECLINED/COMPLETED/CANCELLED. Backend derives matching Application/Company/Student/Job tuple; FKs alone do not ensure tuple consistency.'
+Table "skills" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'skills_id_seq\'::regclass)']
+  "name" "character varying(150)" [not null]
+  "category" "character varying(100)"
+  "description" "text"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "normalized_name" "character varying(150)"
+  Note: 'skills_pkey: PRIMARY KEY (id) | uk_skills_name: UNIQUE (name) | idx_skills_category: CREATE INDEX idx_skills_category ON public.skills USING btree (category) | skills_pkey: CREATE UNIQUE INDEX skills_pkey ON public.skills USING btree (id) | uk_skills_name: CREATE UNIQUE INDEX uk_skills_name ON public.skills USING btree (name) | uk_skills_normalized_name: CREATE UNIQUE INDEX uk_skills_normalized_name ON public.skills USING btree (normalized_name) WHERE (normalized_name IS NOT NULL)'
 }
 
-Table job_invitations {
-  id bigint [pk, increment]
-  company_id bigint [not null, ref: > companies.id]
-  student_id bigint [not null, ref: > students.id]
-  job_id bigint [not null, ref: > jobs.id]
-  message text
-  status varchar(30) [not null]
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  Indexes {
-    (company_id, created_at, id) [name: 'idx_job_invitations_company_created', note: 'created_at DESC, id DESC']
-    (student_id, created_at, id) [name: 'idx_job_invitations_student_created', note: 'created_at DESC, id DESC']
-  }
-  Note: 'V24. All FKs ON DELETE RESTRICT. CHECK status PENDING/ACCEPTED/DECLINED/CANCELLED. Partial UNIQUE uk_job_invitations_pending(company_id, student_id, job_id) WHERE status=PENDING; intentionally not modeled as an ordinary unique DBML index. Terminal invitations remain historical records.'
+Table "student_profiles" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'student_profiles_id_seq\'::regclass)']
+  "student_id" "bigint" [not null]
+  "headline" "character varying(255)"
+  "summary" "text"
+  "education_level" "character varying(100)"
+  "gpa" "numeric(3,2)"
+  "preferred_job_type" "character varying(50)"
+  "preferred_working_model" "character varying(50)"
+  "preferred_location" "character varying(255)"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "education" "text"
+  "experience" "text"
+  "projects" "text"
+  "target_position" "character varying(255)"
+  "raw_text" "text"
+  "processed_text" "text"
+  "profile_completeness" "integer" [not null, note: 'default: 0']
+  "github_url" "character varying(500)"
+  "linkedin_url" "character varying(500)"
+  "portfolio_url" "character varying(500)"
+  "certificates_json" "text"
+  "languages_json" "text"
+  Note: 'fk_student_profiles_student_id: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | student_profiles_pkey: PRIMARY KEY (id) | uk_student_profiles_student_id: UNIQUE (student_id) | student_profiles_pkey: CREATE UNIQUE INDEX student_profiles_pkey ON public.student_profiles USING btree (id) | uk_student_profiles_student_id: CREATE UNIQUE INDEX uk_student_profiles_student_id ON public.student_profiles USING btree (student_id)'
 }
 
-// V25 private messaging. All FKs explicitly restrict deletes.
-Table conversations {
-  id bigint [pk, increment]
-  application_id bigint [not null, unique]
-  company_id bigint [not null]
-  student_id bigint [not null]
-  last_message_at timestamp
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  updated_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  Note: 'V25: Backend derives/validates Application participants. Expression indexes idx_conversations_company_activity and idx_conversations_student_activity on (owner_id, COALESCE(last_message_at, created_at) DESC, id DESC). UNIQUE application_id retains separate reapplication histories.'
+Table "student_skills" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'student_skills_id_seq\'::regclass)']
+  "student_id" "bigint" [not null]
+  "skill_id" "bigint" [not null]
+  "level" "character varying(50)" [not null]
+  "source" "character varying(50)" [not null]
+  "years_of_experience" "numeric(4,1)"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  Note: 'fk_student_skills_skill_id: FOREIGN KEY (skill_id) REFERENCES skills(id) ON DELETE RESTRICT | fk_student_skills_student_id: FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE RESTRICT | student_skills_pkey: PRIMARY KEY (id) | uk_student_skills_student_skill: UNIQUE (student_id, skill_id) | idx_student_skills_skill_id: CREATE INDEX idx_student_skills_skill_id ON public.student_skills USING btree (skill_id) | student_skills_pkey: CREATE UNIQUE INDEX student_skills_pkey ON public.student_skills USING btree (id) | uk_student_skills_student_skill: CREATE UNIQUE INDEX uk_student_skills_student_skill ON public.student_skills USING btree (student_id, skill_id)'
 }
 
-Table messages {
-  id bigint [pk, increment]
-  conversation_id bigint [not null]
-  sender_user_id bigint [not null]
-  sender_role varchar(20) [not null]
-  content text [not null]
-  is_read boolean [not null, default: false]
-  created_at timestamp [not null, default: `CURRENT_TIMESTAMP`]
-  Indexes {
-    (conversation_id, created_at, id) [name: 'idx_messages_conversation_chronological']
-  }
-  Note: 'V25: CHECK sender_role STUDENT/COMPANY; content contains non-whitespace and char_length <=5000. Partial idx_messages_unread_sender(conversation_id,sender_user_id) WHERE is_read=FALSE. JWT-derived sender; recipient-only read updates; no content edit/delete API.'
+Table "students" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'students_id_seq\'::regclass)']
+  "user_id" "bigint" [not null]
+  "student_code" "character varying(100)"
+  "university" "character varying(255)"
+  "major" "character varying(255)"
+  "graduation_year" "integer"
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "location" "character varying(255)"
+  "profile_revision" "bigint" [not null, note: 'default: 0']
+  Note: 'ck_students_profile_revision: CHECK ((profile_revision >= 0)) | fk_students_user_id: FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT | students_pkey: PRIMARY KEY (id) | uk_students_user_id: UNIQUE (user_id) | students_pkey: CREATE UNIQUE INDEX students_pkey ON public.students USING btree (id) | uk_students_user_id: CREATE UNIQUE INDEX uk_students_user_id ON public.students USING btree (user_id)'
 }
 
-Ref: conversations.application_id > applications.id [delete: restrict]
-Ref: conversations.company_id > companies.id [delete: restrict]
-Ref: conversations.student_id > students.id [delete: restrict]
-Ref: messages.conversation_id > conversations.id [delete: restrict]
-Ref: messages.sender_user_id > users.id [delete: restrict]
+Table "user_notification_settings" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'user_notification_settings_id_seq\'::regclass)']
+  "user_id" "bigint" [not null]
+  "application_status_enabled" "boolean" [not null, note: 'default: true']
+  "job_status_enabled" "boolean" [not null, note: 'default: true']
+  "recommendation_enabled" "boolean" [not null, note: 'default: true']
+  "system_enabled" "boolean" [not null, note: 'default: true']
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "revision" "bigint" [not null, note: 'default: 0']
+  Note: 'fk_user_notification_settings_user_id: FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT | uk_user_notification_settings_user_id: UNIQUE (user_id) | user_notification_settings_pkey: PRIMARY KEY (id) | user_notification_settings_revision_check: CHECK ((revision >= 0)) | uk_user_notification_settings_user_id: CREATE UNIQUE INDEX uk_user_notification_settings_user_id ON public.user_notification_settings USING btree (user_id) | user_notification_settings_pkey: CREATE UNIQUE INDEX user_notification_settings_pkey ON public.user_notification_settings USING btree (id)'
+}
+
+Table "users" {
+  "id" "bigint" [pk, not null, note: 'default: nextval(\'users_id_seq\'::regclass)']
+  "email" "character varying(255)" [not null]
+  "password_hash" "character varying(255)" [not null]
+  "full_name" "character varying(255)" [not null]
+  "phone" "character varying(50)"
+  "role" "character varying(50)" [not null]
+  "status" "character varying(50)" [not null, note: 'default: \'ACTIVE\'::character varying']
+  "created_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "updated_at" "timestamp without time zone" [not null, note: 'default: CURRENT_TIMESTAMP']
+  "last_login_at" "timestamp without time zone"
+  Note: 'uk_users_email: UNIQUE (email) | users_pkey: PRIMARY KEY (id) | idx_users_last_login_at: CREATE INDEX idx_users_last_login_at ON public.users USING btree (last_login_at) | idx_users_role: CREATE INDEX idx_users_role ON public.users USING btree (role) | idx_users_status: CREATE INDEX idx_users_status ON public.users USING btree (status) | uk_users_email: CREATE UNIQUE INDEX uk_users_email ON public.users USING btree (email) | users_pkey: CREATE UNIQUE INDEX users_pkey ON public.users USING btree (id)'
+}
+
+Ref: "applications"."cv_file_id" > "cv_files"."id"
+Ref: "applications"."job_id" > "jobs"."id"
+Ref: "applications"."student_id" > "students"."id"
+Ref: "candidate_ranking_results"."application_id" > "applications"."id"
+Ref: "candidate_ranking_results"."cv_file_id" > "cv_files"."id"
+Ref: "candidate_ranking_results"."run_id" > "candidate_ranking_runs"."id"
+Ref: "candidate_ranking_runs"."job_id" > "jobs"."id"
+Ref: "companies"."user_id" > "users"."id"
+Ref: "conversations"."application_id" > "applications"."id"
+Ref: "conversations"."company_id" > "companies"."id"
+Ref: "conversations"."student_id" > "students"."id"
+Ref: "cv_files"."student_id" > "students"."id"
+Ref: "interviews"."application_id" > "applications"."id"
+Ref: "interviews"."company_id" > "companies"."id"
+Ref: "interviews"."job_id" > "jobs"."id"
+Ref: "interviews"."student_id" > "students"."id"
+Ref: "job_invitations"."company_id" > "companies"."id"
+Ref: "job_invitations"."job_id" > "jobs"."id"
+Ref: "job_invitations"."student_id" > "students"."id"
+Ref: "job_moderation_events"."actor_user_id" > "users"."id"
+Ref: "job_moderation_events"."job_id" > "jobs"."id"
+Ref: "job_skills"."job_id" > "jobs"."id"
+Ref: "job_skills"."skill_id" > "skills"."id"
+Ref: "jobs"."company_id" > "companies"."id"
+Ref: "messages"."conversation_id" > "conversations"."id"
+Ref: "messages"."sender_user_id" > "users"."id"
+Ref: "notifications"."user_id" > "users"."id"
+Ref: "recommendation_results"."job_id" > "jobs"."id"
+Ref: "recommendation_results"."run_id" > "recommendation_runs"."id"
+Ref: "recommendation_runs"."cv_file_id" > "cv_files"."id"
+Ref: "recommendation_runs"."student_id" > "students"."id"
+Ref: "saved_candidates"."application_id" > "applications"."id"
+Ref: "saved_candidates"."company_id" > "companies"."id"
+Ref: "saved_candidates"."student_id" > "students"."id"
+Ref: "saved_jobs"."job_id" > "jobs"."id"
+Ref: "saved_jobs"."student_id" > "students"."id"
+Ref: "saved_searches"."student_id" > "students"."id"
+Ref: "student_profiles"."student_id" > "students"."id"
+Ref: "student_skills"."skill_id" > "skills"."id"
+Ref: "student_skills"."student_id" > "students"."id"
+Ref: "students"."user_id" > "users"."id"
+Ref: "user_notification_settings"."user_id" > "users"."id"
