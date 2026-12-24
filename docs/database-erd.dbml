@@ -1,3 +1,5 @@
+// Historical/partial diagram: not an authoritative schema for V26–V28.
+// Check the released Flyway migrations and docs/final-contract.md before use.
 Project student_job_recommendation {
   database_type: 'PostgreSQL'
   Note: 'Historical V1-V20 catalog plus additive V24 recruiting tables; V21-V23 profile extensions remain governed by released migrations. V1-V23 migrations unchanged. Partial indexes, predicates, index sort direction and CHECK semantics are documented in table notes and database-schema.md rather than approximated as ordinary unique constraints.'

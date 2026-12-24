@@ -1,5 +1,7 @@
 # Database Schema
 
+> Historical catalog: this document is not a complete V28 schema and contains older scoring references. See [final-contract.md](final-contract.md) and released migrations through V28.
+
 The implemented database is PostgreSQL managed by Flyway migrations under `backend/src/main/resources/db/migration`.
 
 Old migrations must not be edited after being applied. Released `V1`–`V19` remain unchanged; V20 adds the Saved Candidate note revision. The schema below includes V20; verify actual deployed Flyway history separately.
